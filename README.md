@@ -240,8 +240,9 @@ Production/Preview:
 ```
 DJANGO_SETTINGS_MODULE=config.settings.prod
 DJANGO_SECRET_KEY=<long random>
-DJANGO_ALLOWED_HOSTS=cvbuilder-api.vercel.app
-DJANGO_CSRF_TRUSTED_ORIGINS=https://cvbuilder.example.com
+DJANGO_ALLOWED_HOSTS=cvbuilder-coral.vercel.app,cvbuilder-frontend.designpointjbd.workers.dev
+DJANGO_CSRF_TRUSTED_ORIGINS=https://cvbuilder-coral.vercel.app,https://cvbuilder-frontend.designpointjbd.workers.dev
+DJANGO_STATIC_URL=https://cvbuilder-frontend.designpointjbd.workers.dev/static/
 DATABASE_URL=postgresql://...
 REDIS_URL=rediss://...
 DJANGO_DEFAULT_FROM_EMAIL=...
@@ -267,16 +268,14 @@ python manage.py createsuperuser --settings=config.settings.prod
 cd frontend\worker
 npm install
 npm run sync:static                     # copy staticfiles/ into public/static
-npx wrangler secret put DJANGO_ORIGIN   # https://cvbuilder-api.vercel.app
 npm run deploy
 ```
 
 Then:
 
-- Point `DJANGO_STATIC_URL` at `https://<worker-domain>/static/` if you want
-  Django-rendered emails/admin to reference edge assets.
-- Add the worker domain to `DJANGO_CSRF_TRUSTED_ORIGINS` and
-  `DJANGO_ALLOWED_HOSTS`.
+- `DJANGO_STATIC_URL` is set to `https://cvbuilder-frontend.designpointjbd.workers.dev/static/`.
+- Add the Worker domain to `DJANGO_CSRF_TRUSTED_ORIGINS` and
+  `DJANGO_ALLOWED_HOSTS`; both deployed domains are included in the example above.
 - Attach your custom domain to the Worker, not to Vercel, so all HTML and static
   traffic goes through the edge.
 
