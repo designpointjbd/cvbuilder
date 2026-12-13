@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-6">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-7 text-center">
+        <p class="display-1 fw-bolder ep-text-blue mb-0">404</p>
+        <h1 class="h2 fw-bold mb-3">We couldn't find that page</h1>
+        <p class="text-secondary mb-4">The link may be broken or the page may have moved.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <a class="btn ep-btn-primary px-4" href="{% url 'core:home' %}">Go home</a>
+          <a class="btn btn-outline-secondary px-4" href="{% url 'accounts:dashboard' %}">My dashboard</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

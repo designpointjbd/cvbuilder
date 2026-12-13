@@ -1,0 +1,67 @@
+{% load static %}
+<footer class="ep-footer mt-auto">
+  <div class="container py-5">
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <img src="{% static 'img/logo-mark.svg' %}" alt="" width="32" height="32" class="bg-white rounded-2 p-1">
+          <span class="fw-bold fs-5 text-white">{{ brand.site_name|default:"Europass CV Builder" }}</span>
+        </div>
+        <p class="text-secondary-emphasis mb-3">{{ brand.tagline }}</p>
+        {% if brand.footer_text %}<p class="small text-secondary-emphasis mb-0">{{ brand.footer_text }}</p>{% endif %}
+      </div>
+
+      <div class="col-6 col-lg-2">
+        <h2 class="ep-footer-heading">Product</h2>
+        <ul class="list-unstyled small">
+          <li class="mb-2"><a href="{% url 'core:home' %}">Home</a></li>
+          <li class="mb-2"><a href="{% url 'core:about' %}">About</a></li>
+          {% if user.is_authenticated %}
+            <li class="mb-2"><a href="{% url 'cvs:list' %}">My CVs</a></li>
+            <li class="mb-2"><a href="{% url 'cvs:builder_new' %}">New CV</a></li>
+          {% else %}
+            <li class="mb-2"><a href="{% url 'accounts:signup' %}">Create account</a></li>
+            <li class="mb-2"><a href="{% url 'accounts:login' %}">Log in</a></li>
+          {% endif %}
+        </ul>
+      </div>
+
+      <div class="col-6 col-lg-2">
+        <h2 class="ep-footer-heading">Legal</h2>
+        <ul class="list-unstyled small">
+          <li class="mb-2"><a href="{% url 'core:terms' %}">Terms of Service</a></li>
+          <li class="mb-2"><a href="{% url 'core:privacy' %}">Privacy Policy</a></li>
+          <li class="mb-2"><a href="{% url 'core:health' %}">System status</a></li>
+        </ul>
+      </div>
+
+      <div class="col-lg-4">
+        <h2 class="ep-footer-heading">Contact</h2>
+        <ul class="list-unstyled small mb-3">
+          {% if brand.contact_email %}
+            <li class="mb-2"><a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a></li>
+          {% endif %}
+          {% if brand.contact_phone %}
+            <li class="mb-2"><a href="tel:{{ brand.contact_phone }}">{{ brand.contact_phone }}</a></li>
+          {% endif %}
+          {% if brand.contact_address %}
+            <li class="mb-2 text-secondary-emphasis">{{ brand.contact_address }}</li>
+          {% endif %}
+        </ul>
+        {% if brand.has_social_links %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for link in brand.social_links %}
+              <a class="ep-social" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <hr class="border-secondary-subtle my-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 small text-secondary-emphasis">
+      <span>&copy; {% now "Y" %} {{ brand.site_name|default:"Europass CV Builder" }}. All rights reserved.</span>
+      <span>Built for job seekers across Europe.</span>
+    </div>
+  </div>
+</footer>

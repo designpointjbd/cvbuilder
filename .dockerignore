@@ -1,0 +1,14 @@
+.venv/
+venv/
+media/
+staticfiles/
+db.sqlite3
+db.sqlite3-journal
+frontend/
+.git/
+**/__pycache__/
+**/*.pyc
+*.log
+.env
+.env.*
+!.env.example

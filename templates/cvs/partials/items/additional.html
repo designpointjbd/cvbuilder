@@ -1,0 +1,7 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <span class="fw-semibold">{{ item.title }}</span>
+  <span class="ep-tag">{{ item.get_category_display }}</span>
+</div>
+{% if item.description %}
+  <p class="small text-secondary mt-1 mb-0">{{ item.description|linebreaksbr }}</p>
+{% endif %}

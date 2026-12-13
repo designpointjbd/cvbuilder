@@ -1,0 +1,56 @@
+<div id="cv-grid" aria-live="polite">
+  {% if cvs %}
+    <div class="row g-4">
+      {% for cv in cvs %}
+        {% include "cvs/partials/card.html" with cv=cv %}
+      {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <nav class="mt-4" aria-label="CV pages">
+        <ul class="pagination justify-content-center mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?q={{ q|urlencode }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}"
+                 hx-get="?q={{ q|urlencode }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}"
+                 hx-target="#cv-grid" hx-swap="outerHTML" hx-push-url="true">Previous</a>
+            </li>
+          {% endif %}
+          {% for number in page_obj.paginator.page_range %}
+            <li class="page-item {% if number == page_obj.number %}active{% endif %}">
+              <a class="page-link" href="?q={{ q|urlencode }}&sort={{ sort }}&page={{ number }}"
+                 hx-get="?q={{ q|urlencode }}&sort={{ sort }}&page={{ number }}"
+                 hx-target="#cv-grid" hx-swap="outerHTML" hx-push-url="true">{{ number }}</a>
+            </li>
+          {% endfor %}
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?q={{ q|urlencode }}&sort={{ sort }}&page={{ page_obj.next_page_number }}"
+                 hx-get="?q={{ q|urlencode }}&sort={{ sort }}&page={{ page_obj.next_page_number }}"
+                 hx-target="#cv-grid" hx-swap="outerHTML" hx-push-url="true">Next</a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card ep-card border-0">
+      <div class="card-body p-5 text-center">
+        <div class="ep-icon-badge ep-icon-badge-lg mx-auto mb-3" aria-hidden="true">📄</div>
+        {% if q %}
+          <h2 class="h4 fw-bold mb-2">No CVs match “{{ q }}”</h2>
+          <p class="text-secondary mb-4">Try a different keyword, or clear the search to see everything.</p>
+          <a class="btn btn-outline-secondary" href="{% url 'cvs:list' %}">Clear search</a>
+        {% else %}
+          <h2 class="h4 fw-bold mb-2">Your CV library is empty</h2>
+          <p class="text-secondary mb-4">
+            Create your first CV in the live builder — step-by-step, autosaved, with a live preview.
+          </p>
+          {% if can_create %}
+            <a class="btn ep-btn-primary px-4" href="{% url 'cvs:builder_new' %}">Build your first CV</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>

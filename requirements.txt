@@ -1,0 +1,8 @@
+Django>=6.1,<6.2
+dj-database-url>=2.2
+psycopg[binary]>=3.2
+python-dotenv>=1.0
+whitenoise>=6.8
+django-redis>=5.4
+cloudinary>=1.40
+Pillow>=11.0

@@ -1,0 +1,7 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <span class="fw-semibold">{{ item.name }}</span>
+  <span class="ep-tag">{{ item.get_level_display }}</span>
+</div>
+{% if item.certificate %}
+  <div class="small text-secondary mt-1">{{ item.certificate }}</div>
+{% endif %}

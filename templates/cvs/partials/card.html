@@ -1,0 +1,60 @@
+<div class="col-md-6 col-xl-4">
+  <article class="card ep-card ep-cv-card h-100">
+    <div class="card-body p-3 p-lg-4 d-flex flex-column">
+      <a class="ep-doc ep-doc-{{ cv.template }} mb-3" href="{{ cv.get_absolute_url }}"
+         aria-label="Edit {{ cv.title }}">
+        <span class="ep-doc-band"></span>
+        <span class="ep-doc-body">
+          <span class="ep-doc-line w-70"></span>
+          <span class="ep-doc-line w-45"></span>
+          <span class="ep-doc-line w-90 thin"></span>
+          <span class="ep-doc-line w-80 thin"></span>
+          <span class="ep-doc-line w-60 thin"></span>
+        </span>
+      </a>
+
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <h2 class="h6 fw-bold mb-0">
+          <a class="ep-cv-title" href="{{ cv.get_absolute_url }}">{{ cv.title }}</a>
+        </h2>
+        {% if cv.is_ready %}
+          <span class="badge text-bg-success">Ready</span>
+        {% else %}
+          <span class="badge text-bg-light border">{{ cv.completion }}%</span>
+        {% endif %}
+      </div>
+      <p class="small text-secondary mb-2">{{ cv.target_role|default:"No target role yet" }}</p>
+
+      <div class="d-flex flex-wrap gap-1 mb-3">
+        <span class="ep-tag">{{ cv.get_template_display }}</span>
+        <span class="ep-tag">{{ cv.get_language_display }}</span>
+      </div>
+
+      <div class="progress ep-progress mt-auto mb-1" role="progressbar"
+           aria-valuenow="{{ cv.completion }}" aria-valuemin="0" aria-valuemax="100"
+           aria-label="CV completeness">
+        <div class="progress-bar" style="width: {{ cv.completion }}%"></div>
+      </div>
+      <p class="small text-secondary mb-3">
+        Updated {{ cv.updated_at|timesince }} ago · {{ cv.completion }}% complete
+      </p>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <a class="btn ep-btn-primary btn-sm px-3" href="{{ cv.get_absolute_url }}">Edit CV</a>
+        <div class="d-flex gap-1">
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:builder' cv.pk %}"
+             title="Continue in the live builder">Builder</a>
+          <form method="post" action="{% url 'cvs:duplicate' cv.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary btn-sm" title="Duplicate {{ cv.title }}">
+              Duplicate
+            </button>
+          </form>
+          <a class="btn btn-outline-danger btn-sm" href="{% url 'cvs:delete' cv.pk %}"
+             data-cv-delete data-cv-title="{{ cv.title }}"
+             data-cv-action="{% url 'cvs:delete' cv.pk %}">Delete</a>
+        </div>
+      </div>
+    </div>
+  </article>
+</div>

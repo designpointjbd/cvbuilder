@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static form_tags %}
+
+{% block title %}My profile · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="ep-pill">Account</span>
+        <h1 class="h2 fw-bold mt-2 mb-1">My profile</h1>
+        <p class="text-secondary mb-0">These details pre-fill the personal information section of your CV.</p>
+      </div>
+      <a class="btn btn-outline-secondary" href="{% url 'accounts:dashboard' %}">Back to dashboard</a>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="card ep-card border-0 h-100">
+          <div class="card-body p-4 text-center">
+            <span class="avatar avatar-xl mx-auto mb-3" aria-hidden="true">
+              {% if user.avatar %}
+                <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}">
+              {% else %}
+                {{ user.initials }}
+              {% endif %}
+            </span>
+            <h2 class="h5 fw-bold mb-1">{{ user.display_name }}</h2>
+            <p class="text-secondary small mb-2">{{ user.email }}</p>
+            {% if user.headline %}<p class="small mb-2">{{ user.headline }}</p>{% endif %}
+            {% if user.country_display %}<p class="small text-secondary mb-3">{{ user.country_display }}</p>{% endif %}
+
+            <div class="text-start mt-4">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-semibold">Profile completeness</span>
+                <span>{{ profile_completion }}%</span>
+              </div>
+              <div class="progress ep-progress" role="progressbar" aria-valuenow="{{ profile_completion }}"
+                   aria-valuemin="0" aria-valuemax="100" aria-label="Profile completeness">
+                <div class="progress-bar" style="width: {{ profile_completion }}%"></div>
+              </div>
+            </div>
+
+            <div class="d-grid gap-2 mt-4">
+              <a class="btn btn-outline-secondary btn-sm" href="{% url 'accounts:password_change' %}">Change password</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        {% include "accounts/partials/profile_form.html" %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

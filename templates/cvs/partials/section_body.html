@@ -1,0 +1,61 @@
+{% if form %}
+  <form method="post" enctype="multipart/form-data"
+        action="{% if editing %}{% url 'cvs:section_edit' cv.pk spec.slug editing.pk %}{% else %}{% url 'cvs:section_add' cv.pk spec.slug %}{% endif %}"
+        {% if not standalone %}
+          hx-post="{% if editing %}{% url 'cvs:section_edit' cv.pk spec.slug editing.pk %}{% else %}{% url 'cvs:section_add' cv.pk spec.slug %}{% endif %}"
+          hx-target="#section-{{ spec.slug }}" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']"
+        {% endif %}
+        class="ep-section-form rounded-3 p-3 p-lg-4 mb-4">
+    {% csrf_token %}
+    {% include "partials/form_errors.html" %}
+
+    {% for field in form %}
+      {% include "partials/field.html" with field=field %}
+    {% endfor %}
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" class="btn ep-btn-primary">
+        {% if editing %}Save changes{% else %}{{ spec.add_label }}{% endif %}
+        <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
+      </button>
+      {% if standalone %}
+        <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}#section-{{ spec.slug }}">Cancel</a>
+      {% else %}
+        <a class="btn btn-outline-secondary" href="{% url 'cvs:section' cv.pk spec.slug %}"
+           hx-get="{% url 'cvs:section' cv.pk spec.slug %}"
+           hx-target="#section-{{ spec.slug }}" hx-swap="outerHTML">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+{% endif %}
+
+{% if items %}
+  <ul class="list-unstyled mb-0 ep-entry-list">
+    {% for item in items %}
+      <li class="ep-entry d-flex gap-3">
+        <div class="flex-grow-1 min-w-0">
+          {% include spec.item_template %}
+        </div>
+        <div class="d-flex gap-1 flex-shrink-0 align-items-start">
+          <a class="btn btn-outline-secondary btn-sm"
+             href="{% url 'cvs:section_edit' cv.pk spec.slug item.pk %}"
+             {% if not standalone %}
+               hx-get="{% url 'cvs:section_edit' cv.pk spec.slug item.pk %}"
+               hx-target="#section-{{ spec.slug }}-body" hx-swap="innerHTML"
+             {% endif %}>Edit</a>
+          <form method="post" action="{% url 'cvs:section_delete' cv.pk spec.slug item.pk %}"
+                {% if not standalone %}
+                  hx-post="{% url 'cvs:section_delete' cv.pk spec.slug item.pk %}"
+                  hx-target="#section-{{ spec.slug }}" hx-swap="outerHTML"
+                  hx-confirm="Delete this entry? This cannot be undone."
+                {% endif %}>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+          </form>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% elif not form %}
+  <p class="text-secondary small mb-0">{{ spec.empty }}</p>
+{% endif %}

@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Live builder — {{ cv.title }} · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container" data-builder>
+    <nav aria-label="Breadcrumb" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'cvs:list' %}">My CVs</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ cv.title }}</li>
+      </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="ep-pill">Live builder</span>
+          <h1 class="h3 fw-bold mb-0">{{ cv.title }}</h1>
+        </div>
+        <p class="text-secondary small mb-0 mt-1">
+          {{ steps|length }} steps · autosaves as you type · updated
+          {{ cv.updated_at|timesince }} ago ·
+          <a href="{% url 'cvs:editor' cv.pk %}">open the full editor</a>
+        </p>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% include "cvs/partials/save_status.html" %}
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:list' %}">Done for now</a>
+      </div>
+    </div>
+
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-7">
+        <nav class="ep-builder-steps mb-4" data-builder-nav aria-label="Builder steps">
+          {% for step in steps %}
+            <a href="?step={{ step.slug }}"
+               class="ep-builder-step{% if step.slug == active_step %} is-active{% endif %}"
+               data-step="{{ step.slug }}"
+               {% if step.slug == active_step %}aria-current="step"{% endif %}>
+              <span class="ep-builder-step-num">{{ step.number }}</span>
+              <span class="min-w-0">
+                <span class="ep-builder-step-label">{{ step.label }}</span>
+                <span class="ep-builder-step-hint">{{ step.hint }}</span>
+              </span>
+            </a>
+          {% endfor %}
+        </nav>
+
+        {# ---------------------------------------------------------- Step 1 #}
+        <div class="ep-builder-panel" data-builder-panel="basics"
+             {% if active_step != "basics" %}hidden{% endif %}>
+          <div class="card ep-card border-0 mb-4">
+            <div class="card-body p-4 p-lg-5">
+              <h2 class="h5 fw-bold mb-1">CV basics</h2>
+              <p class="text-secondary small mb-4">
+                Internal name, the role you target and the document language.
+              </p>
+
+              <form method="post" action="{% url 'cvs:autosave' cv.pk %}" data-autosave-form
+                    hx-post="{% url 'cvs:autosave' cv.pk %}"
+                    hx-trigger="input changed delay:900ms, change delay:700ms"
+                    hx-target="#builder-save-status" hx-swap="outerHTML"
+                    hx-sync="this:replace">
+                {% csrf_token %}
+                <input type="hidden" name="scope" value="settings">
+
+                {% include "partials/field.html" with field=settings_form.title %}
+                {% include "partials/field.html" with field=settings_form.target_role %}
+
+                <div class="row">
+                  <div class="col-md-6">
+                    {% include "partials/field.html" with field=settings_form.template %}
+                  </div>
+                  <div class="col-md-6">
+                    {% include "partials/field.html" with field=settings_form.language %}
+                  </div>
+                </div>
+              </form>
+
+              {% include "cvs/partials/builder_panel_nav.html" with prev="" next="personal" %}
+            </div>
+          </div>
+        </div>
+
+        {# ---------------------------------------------------------- Step 2 #}
+        <div class="ep-builder-panel" data-builder-panel="personal"
+             {% if active_step != "personal" %}hidden{% endif %}>
+          {% include "cvs/partials/personal.html" with autosave=True %}
+          {% include "cvs/partials/builder_panel_nav.html" with prev="basics" next="summary" %}
+        </div>
+
+        {# ---------------------------------------------------------- Step 3 #}
+        <div class="ep-builder-panel" data-builder-panel="summary"
+             {% if active_step != "summary" %}hidden{% endif %}>
+          <div class="card ep-card border-0 mb-4">
+            <div class="card-body p-4 p-lg-5">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-1">
+                <div>
+                  <h2 class="h5 fw-bold mb-1">Professional summary</h2>
+                  <p class="text-secondary small mb-0">
+                    Two to four lines that introduce you. Autosaves as you type.
+                  </p>
+                </div>
+                <span class="ep-tag flex-shrink-0">
+                  <span data-summary-count>{{ summary_form.summary.value|default:""|length }}</span>/1500
+                </span>
+              </div>
+
+              <form method="post" action="{% url 'cvs:autosave' cv.pk %}" data-autosave-form
+                    hx-post="{% url 'cvs:autosave' cv.pk %}"
+                    hx-trigger="input changed delay:900ms, change delay:700ms"
+                    hx-target="#builder-save-status" hx-swap="outerHTML"
+                    hx-sync="this:replace" class="mt-3">
+                {% csrf_token %}
+                <input type="hidden" name="scope" value="summary">
+
+                {% include "partials/field.html" with field=summary_form.summary %}
+              </form>
+
+              {% include "cvs/partials/builder_panel_nav.html" with prev="personal" next="experience" %}
+            </div>
+          </div>
+        </div>
+
+        {# ---------------------------------------------------------- Step 4 #}
+        <div class="ep-builder-panel" data-builder-panel="experience"
+             {% if active_step != "experience" %}hidden{% endif %}>
+          {% with section=sections_by_slug.experience %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% include "cvs/partials/builder_panel_nav.html" with prev="summary" next="education" %}
+        </div>
+
+        {# ---------------------------------------------------------- Step 5 #}
+        <div class="ep-builder-panel" data-builder-panel="education"
+             {% if active_step != "education" %}hidden{% endif %}>
+          {% with section=sections_by_slug.education %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% include "cvs/partials/builder_panel_nav.html" with prev="experience" next="skills" %}
+        </div>
+
+        {# ---------------------------------------------------------- Step 6 #}
+        <div class="ep-builder-panel" data-builder-panel="skills"
+             {% if active_step != "skills" %}hidden{% endif %}>
+          {% with section=sections_by_slug.skills %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% include "cvs/partials/builder_panel_nav.html" with prev="education" next="languages" %}
+        </div>
+
+        {# ---------------------------------------------------------- Step 7 #}
+        <div class="ep-builder-panel" data-builder-panel="languages"
+             {% if active_step != "languages" %}hidden{% endif %}>
+          {% with section=sections_by_slug.languages %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% include "cvs/partials/builder_panel_nav.html" with prev="skills" next="extras" %}
+        </div>
+
+        {# ---------------------------------------------------------- Step 8 #}
+        <div class="ep-builder-panel" data-builder-panel="extras"
+             {% if active_step != "extras" %}hidden{% endif %}>
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">Extras</h2>
+              <p class="text-secondary small mb-0">
+                Add only what strengthens your application — quality beats quantity.
+              </p>
+            </div>
+          </div>
+
+          {% with section=sections_by_slug.projects %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% with section=sections_by_slug.certifications %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% with section=sections_by_slug.references %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+          {% with section=sections_by_slug.additional %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+          {% endwith %}
+
+          {% include "cvs/partials/builder_panel_nav.html" with prev="languages" next="" %}
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="ep-sticky">
+          {% include "cvs/partials/preview.html" %}
+          {% include "cvs/partials/builder_status.html" %}
+
+          <div class="card ep-card border-0 mt-4">
+            <div class="card-body p-4 small text-secondary">
+              <h2 class="h6 fw-bold mb-2 text-body">How the live builder works</h2>
+              <ul class="mb-0 ps-3">
+                <li class="mb-1">Every step autosaves a moment after you stop typing.</li>
+                <li class="mb-1">Sections save as soon as you add or edit an entry.</li>
+                <li class="mb-0">The preview on this page always shows the saved document.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

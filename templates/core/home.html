@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ brand.site_name }} — {{ brand.tagline }}{% endblock %}
+
+{% block content %}
+<section class="ep-hero">
+  <div class="container position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="ep-pill">Free · Europass standard · PDF export</span>
+        <h1 class="display-4 fw-bolder lh-sm mt-3 mb-3">
+          Build a CV that<br>
+          <span class="ep-highlight">opens doors.</span>
+        </h1>
+        <p class="lead text-secondary mb-4">
+          {{ brand.tagline }} Start from the Europass structure, fill in your story and download a clean,
+          recruiter-friendly PDF — no design skills required.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          {% if user.is_authenticated %}
+            <a class="btn ep-btn-primary btn-lg px-4" href="{% url 'accounts:dashboard' %}">Go to dashboard</a>
+          {% else %}
+            <a class="btn ep-btn-primary btn-lg px-4" href="{% url 'accounts:signup' %}">Create a free account</a>
+            <a class="btn btn-outline-secondary btn-lg px-4" href="{% url 'accounts:login' %}">I already have one</a>
+          {% endif %}
+        </div>
+        <ul class="list-unstyled d-flex flex-wrap gap-4 small text-secondary mb-0">
+          <li>✓ No credit card</li>
+          <li>✓ GDPR-friendly</li>
+          <li>✓ Export anytime</li>
+        </ul>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="ep-cv-mockup-wrap">
+          <div class="ep-cv-mockup shadow-lg">
+            <div class="ep-cv-head">
+              <div class="ep-cv-avatar">AK</div>
+              <div>
+                <div class="ep-cv-name">Ana Kovač</div>
+                <div class="ep-cv-role">Frontend Developer · Berlin</div>
+              </div>
+            </div>
+            <div class="ep-cv-accent"></div>
+            <div class="ep-cv-body">
+              <div class="ep-cv-section">
+                <div class="ep-cv-label">Profile</div>
+                <div class="ep-cv-line w-100"></div>
+                <div class="ep-cv-line w-75"></div>
+              </div>
+              <div class="ep-cv-section">
+                <div class="ep-cv-label">Work experience</div>
+                <div class="ep-cv-item">
+                  <div class="ep-cv-dot"></div>
+                  <div class="flex-grow-1">
+                    <div class="ep-cv-line w-50 mb-1"></div>
+                    <div class="ep-cv-line w-75 thin"></div>
+                  </div>
+                </div>
+                <div class="ep-cv-item">
+                  <div class="ep-cv-dot"></div>
+                  <div class="flex-grow-1">
+                    <div class="ep-cv-line w-50 mb-1"></div>
+                    <div class="ep-cv-line w-75 thin"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="ep-cv-section">
+                <div class="ep-cv-label">Languages</div>
+                <div class="ep-cv-lang"><span>English</span><span class="ep-cv-bar"><i style="width:88%"></i></span></div>
+                <div class="ep-cv-lang"><span>German</span><span class="ep-cv-bar"><i style="width:64%"></i></span></div>
+                <div class="ep-cv-lang"><span>Italian</span><span class="ep-cv-bar"><i style="width:42%"></i></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="ep-float-badge ep-float-badge-1 shadow-sm">PDF ready</div>
+          <div class="ep-float-badge ep-float-badge-2 shadow-sm">Europass format</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5 py-lg-6 ep-section-light">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="ep-pill">Why {{ brand.site_name }}</span>
+      <h2 class="h1 fw-bold mt-3 mb-2">Everything you need, nothing you don't</h2>
+      <p class="text-secondary mx-auto ep-max-60">
+        A focused CV builder built around the European hiring process.
+      </p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="card ep-card border-0 h-100">
+          <div class="card-body p-4">
+            <span class="ep-icon-badge mb-3" aria-hidden="true">🇪🇺</span>
+            <h3 class="h6 fw-bold">Europass structure</h3>
+            <p class="small text-secondary mb-0">Personal info, experience, education, languages and skills — organised the way European employers expect.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="card ep-card border-0 h-100">
+          <div class="card-body p-4">
+            <span class="ep-icon-badge mb-3" aria-hidden="true">⚡</span>
+            <h3 class="h6 fw-bold">Fast, focused editor</h3>
+            <p class="small text-secondary mb-0">HTMX-powered forms save without full page reloads, so you can focus on the content.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="card ep-card border-0 h-100">
+          <div class="card-body p-4">
+            <span class="ep-icon-badge mb-3" aria-hidden="true">📄</span>
+            <h3 class="h6 fw-bold">Print-perfect PDF</h3>
+            <p class="small text-secondary mb-0">Export a clean A4 PDF that looks the same everywhere and passes applicant tracking systems.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="card ep-card border-0 h-100">
+          <div class="card-body p-4">
+            <span class="ep-icon-badge mb-3" aria-hidden="true">🔒</span>
+            <h3 class="h6 fw-bold">Your data, your call</h3>
+            <p class="small text-secondary mb-0">Private by default, editable at any time and never sold. Export or delete whenever you want.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5 py-lg-6">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-5">
+        <span class="ep-pill">How it works</span>
+        <h2 class="h1 fw-bold mt-3 mb-3">From blank page to interview in three steps</h2>
+        <p class="text-secondary mb-4">
+          No templates to wrestle with. Fill in your details once, reuse them for every application and keep improving as you grow.
+        </p>
+        <a class="btn ep-btn-primary px-4" href="{% url 'accounts:signup' %}">Start building</a>
+      </div>
+      <div class="col-lg-7">
+        <div class="row g-4">
+          <div class="col-sm-4">
+            <div class="ep-step-card h-100">
+              <span class="ep-step-number">01</span>
+              <h3 class="h6 fw-bold mt-3">Create your account</h3>
+              <p class="small text-secondary mb-0">Sign up with your email in under a minute.</p>
+            </div>
+          </div>
+          <div class="col-sm-4">
+            <div class="ep-step-card h-100">
+              <span class="ep-step-number">02</span>
+              <h3 class="h6 fw-bold mt-3">Add your experience</h3>
+              <p class="small text-secondary mb-0">Work, education, languages and skills with helpful prompts.</p>
+            </div>
+          </div>
+          <div class="col-sm-4">
+            <div class="ep-step-card h-100">
+              <span class="ep-step-number">03</span>
+              <h3 class="h6 fw-bold mt-3">Export and apply</h3>
+              <p class="small text-secondary mb-0">Download your PDF and send it with confidence.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pb-5">
+  <div class="container">
+    <div class="ep-cta p-4 p-lg-5">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <h2 class="h2 fw-bold text-white mb-2">Ready when you are.</h2>
+          <p class="text-white-50 mb-0">Create your free account and build a CV you're proud to send.</p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          {% if user.is_authenticated %}
+            <a class="btn btn-light btn-lg px-4" href="{% url 'accounts:dashboard' %}">Open dashboard</a>
+          {% else %}
+            <a class="btn btn-light btn-lg px-4" href="{% url 'accounts:signup' %}">Create free account</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

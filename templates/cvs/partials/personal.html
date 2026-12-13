@@ -1,0 +1,89 @@
+<section class="card ep-card border-0 mb-4" id="section-personal">
+  <div class="card-body p-4 p-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+      <div class="d-flex gap-3">
+        <span class="ep-section-icon" aria-hidden="true">👤</span>
+        <div>
+          <h2 class="h5 fw-bold mb-1">Personal details</h2>
+          <p class="text-secondary small mb-0">
+            Name, contact details and photo exactly as they should appear on the CV.
+          </p>
+        </div>
+      </div>
+      {% if not autosave %}
+        <span class="ep-tag">{{ cv.completion }}% complete</span>
+      {% endif %}
+    </div>
+
+    <form method="post" enctype="multipart/form-data"
+          action="{% url 'cvs:personal' cv.pk %}"
+          {% if autosave %}
+            hx-post="{% url 'cvs:autosave' cv.pk %}"
+            hx-trigger="input changed delay:900ms, change delay:700ms"
+            hx-target="#builder-save-status" hx-swap="outerHTML"
+            hx-sync="this:replace" hx-encoding="multipart/form-data"
+            data-autosave-form
+          {% else %}
+            hx-post="{% url 'cvs:personal' cv.pk %}"
+            hx-target="#section-personal" hx-swap="outerHTML"
+            hx-disabled-elt="find button[type='submit']"
+          {% endif %}>
+      {% csrf_token %}
+      {% if autosave %}<input type="hidden" name="scope" value="personal">{% endif %}
+      {% include "partials/form_errors.html" with form=personal_form %}
+
+      <div class="row">
+        <div class="col-md-6">
+          {% include "partials/field.html" with field=personal_form.first_name %}
+        </div>
+        <div class="col-md-6">
+          {% include "partials/field.html" with field=personal_form.last_name %}
+        </div>
+        <div class="col-md-6">
+          {% include "partials/field.html" with field=personal_form.email %}
+        </div>
+        <div class="col-md-6">
+          {% include "partials/field.html" with field=personal_form.phone %}
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-8">
+          {% include "partials/field.html" with field=personal_form.address %}
+        </div>
+        <div class="col-md-4">
+          <div class="mb-3">
+            <span class="form-label fw-semibold d-block">Photo</span>
+            <span class="avatar avatar-lg mb-2" data-avatar-preview aria-hidden="true">
+              {% if cv.photo %}
+                <img src="{{ cv.photo.url }}" alt="">
+              {% elif user.avatar %}
+                <img src="{{ user.avatar.url }}" alt="">
+              {% else %}
+                {{ user.initials }}
+              {% endif %}
+            </span>
+            <label class="visually-hidden" for="{{ personal_form.photo.id_for_label }}">Photo</label>
+            {{ personal_form.photo }}
+            {% for error in personal_form.photo.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+            <div class="form-text small">
+              Square JPG or PNG, up to 5 MB. Without a photo your account avatar is used.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn ep-btn-primary">
+        {% if autosave %}Save now{% else %}Save personal details{% endif %}
+        <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
+      </button>
+      {% if autosave %}
+        <span class="small text-secondary align-self-center ms-2">
+          Changes save automatically as you type.
+        </span>
+      {% endif %}
+    </form>
+  </div>
+</section>

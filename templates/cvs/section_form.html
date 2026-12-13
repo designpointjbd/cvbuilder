@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{{ spec.title }} · {{ cv.title }} · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-8 col-xl-7">
+        <nav aria-label="Breadcrumb" class="mb-3">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'cvs:list' %}">My CVs</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'cvs:editor' cv.pk %}">{{ cv.title }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ spec.title }}</li>
+          </ol>
+        </nav>
+
+        <div class="card ep-card border-0">
+          <div class="card-body p-4 p-lg-5">
+            <div class="d-flex gap-3 mb-3">
+              <span class="ep-section-icon" aria-hidden="true">{{ spec.icon }}</span>
+              <div>
+                <h1 class="h3 fw-bold mb-1">{{ spec.title }}</h1>
+                <p class="text-secondary small mb-0">{{ spec.description }}</p>
+              </div>
+            </div>
+
+            {% include "cvs/partials/section_body.html" with standalone=True %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

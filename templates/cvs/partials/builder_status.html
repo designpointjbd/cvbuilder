@@ -1,0 +1,32 @@
+<div id="builder-status" class="card ep-card border-0 mb-4"
+     hx-get="{% url 'cvs:builder_status' cv.pk %}"
+     hx-trigger="cv-updated from:body"
+     hx-swap="outerHTML">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-baseline gap-2">
+      <h2 class="h6 fw-bold mb-0">{{ status_label|default:cv.status_label }}</h2>
+      <span class="ep-tag">{{ cv_completion }}% complete</span>
+    </div>
+
+    <div class="progress ep-progress my-3" role="progressbar"
+         aria-label="CV completeness" aria-valuenow="{{ cv_completion }}"
+         aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar" style="width: {{ cv_completion }}%"></div>
+    </div>
+
+    {% if missing_items %}
+      <p class="small fw-semibold mb-2">Still to add</p>
+      <ul class="list-unstyled small mb-0">
+        {% for item in missing_items %}
+          <li class="d-flex gap-2 mb-1">
+            <span class="text-warning-emphasis" aria-hidden="true">●</span>{{ item }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="small text-success-emphasis mb-0">
+        Nothing missing — this CV is ready to send.
+      </p>
+    {% endif %}
+  </div>
+</div>

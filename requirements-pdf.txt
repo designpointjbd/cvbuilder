@@ -1,0 +1,4 @@
+# PDF generation (Module 2+). WeasyPrint needs native Pango/Cairo libraries,
+# so it lives in its own file: on Windows use the GTK3 runtime installer,
+# in production use the provided Dockerfile.
+weasyprint>=66.0

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Build a CV · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 col-xl-8">
+        <nav aria-label="Breadcrumb" class="mb-3">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'cvs:list' %}">My CVs</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Live builder</li>
+          </ol>
+        </nav>
+
+        <div class="card ep-card border-0">
+          <div class="card-body p-4 p-lg-5">
+            <span class="ep-pill">Step 1 of {{ steps|length|add:"1" }}</span>
+            <h1 class="h3 fw-bold mt-3 mb-1">Build your CV step by step</h1>
+            <p class="text-secondary mb-4">
+              Name the document and pick a layout. Everything after this is edited in one
+              place with autosave and a live preview.
+              {% if cv_max %}You have {{ count }} of {{ cv_max }} CV slots used.{% endif %}
+            </p>
+
+            <form method="post" action="{% url 'cvs:builder_new' %}" novalidate>
+              {% csrf_token %}
+              {% include "partials/form_errors.html" %}
+
+              {% include "partials/field.html" with field=form.title %}
+              {% include "partials/field.html" with field=form.target_role %}
+
+              <div class="row">
+                <div class="col-md-6">{% include "partials/field.html" with field=form.template %}</div>
+                <div class="col-md-6">{% include "partials/field.html" with field=form.language %}</div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2 mt-3">
+                <button type="submit" class="btn ep-btn-primary px-4">
+                  Create and continue →
+                </button>
+                <a class="btn btn-outline-secondary" href="{% url 'cvs:list' %}">Cancel</a>
+              </div>
+            </form>
+
+            <hr class="my-4">
+
+            <p class="text-secondary small fw-semibold mb-2">Next steps</p>
+            <div class="ep-builder-steps">
+              {% for step in steps %}
+                <div class="ep-builder-step is-upcoming">
+                  <span class="ep-builder-step-num">{{ forloop.counter|add:"1" }}</span>
+                  <span class="min-w-0">
+                    <span class="ep-builder-step-label">{{ step.label }}</span>
+                    <span class="ep-builder-step-hint">{{ step.hint }}</span>
+                  </span>
+                </div>
+              {% endfor %}
+            </div>
+
+            <p class="small text-secondary mt-4 mb-0">
+              Prefer a blank page? <a href="{% url 'cvs:create' %}">Use the quick create form</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,10 @@
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+  <span class="fw-semibold">{{ item.title }}</span>
+  {% if item.date_range %}<span class="ep-tag">{{ item.date_range }}</span>{% endif %}
+</div>
+{% if item.description %}
+  <p class="small text-secondary mt-1 mb-1">{{ item.description|linebreaksbr }}</p>
+{% endif %}
+{% if item.url %}
+  <a class="small" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.url }}</a>
+{% endif %}

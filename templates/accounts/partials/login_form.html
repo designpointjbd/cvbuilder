@@ -1,0 +1,46 @@
+<div id="auth-card" class="card ep-card border-0 shadow-sm">
+  <div class="card-body p-4 p-md-5">
+    <h1 class="h3 fw-bold mb-1">Welcome back</h1>
+    <p class="text-secondary mb-4">Log in to continue building your CV.</p>
+
+    {% if locked_out %}
+      <div class="alert alert-warning" role="alert">
+        Too many failed attempts. Please wait a few minutes before trying again.
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'accounts:login' %}"
+          hx-post="{% url 'accounts:login' %}" hx-target="#auth-card" hx-swap="outerHTML"
+          hx-disabled-elt="find button[type='submit']">
+      {% csrf_token %}
+      {% include "partials/form_errors.html" %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      {% include "partials/field.html" with field=form.username %}
+
+      <div class="mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+          <label class="form-label fw-semibold mb-1" for="{{ form.password.id_for_label }}">
+            {{ form.password.label }} <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          <a class="small" href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+        </div>
+        <div class="ep-password-wrap">
+          {{ form.password }}
+          <button type="button" class="ep-password-toggle" data-toggle-password="{{ form.password.id_for_label }}"
+                  aria-label="Show password">Show</button>
+        </div>
+        {% for error in form.password.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+
+      <button type="submit" class="btn ep-btn-primary w-100 btn-lg mt-3">
+        Log in
+        <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
+      </button>
+    </form>
+
+    <p class="text-center text-secondary mt-4 mb-0">
+      New here? <a href="{% url 'accounts:signup' %}" class="fw-semibold">Create a free account</a>
+    </p>
+  </div>
+</div>

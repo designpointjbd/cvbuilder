@@ -1,0 +1,25 @@
+<section class="card ep-card border-0 mb-4" id="section-{{ spec.slug }}">
+  <div class="card-body p-4 p-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+      <div class="d-flex gap-3">
+        <span class="ep-section-icon" aria-hidden="true">{{ spec.icon }}</span>
+        <div>
+          <h2 class="h5 fw-bold mb-1">
+            {{ spec.title }}
+            <span class="ep-tag ms-1">{{ items|length }}</span>
+          </h2>
+          <p class="text-secondary small mb-0">{{ spec.description }}</p>
+        </div>
+      </div>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:section_add' cv.pk spec.slug %}"
+         hx-get="{% url 'cvs:section_add' cv.pk spec.slug %}"
+         hx-target="#section-{{ spec.slug }}-body" hx-swap="innerHTML">
+        {{ spec.add_label }}
+      </a>
+    </div>
+
+    <div id="section-{{ spec.slug }}-body">
+      {% include "cvs/partials/section_body.html" %}
+    </div>
+  </div>
+</section>

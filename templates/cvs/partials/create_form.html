@@ -1,0 +1,39 @@
+<div id="create-card" class="card ep-card border-0">
+  <div class="card-body p-4 p-lg-5">
+    <span class="ep-pill">New CV</span>
+    <h1 class="h3 fw-bold mt-3 mb-1">Start a new CV</h1>
+    <p class="text-secondary mb-4">
+      Pick a name and layout now — you can change everything later.
+      {% if cv_max %}You have {{ count }} of {{ cv_max }} CV slots used.{% endif %}
+    </p>
+
+    <form method="post" action="{% url 'cvs:create' %}"
+          hx-post="{% url 'cvs:create' %}" hx-target="#create-card" hx-swap="outerHTML"
+          hx-disabled-elt="find button[type='submit']">
+      {% csrf_token %}
+      {% include "partials/form_errors.html" %}
+
+      {% include "partials/field.html" with field=form.title %}
+      {% include "partials/field.html" with field=form.target_role %}
+
+      <div class="row">
+        <div class="col-md-6">{% include "partials/field.html" with field=form.template %}</div>
+        <div class="col-md-6">{% include "partials/field.html" with field=form.language %}</div>
+      </div>
+
+      <div class="alert alert-light border small mt-2 mb-4">
+        <strong>What happens next:</strong> you land in the editor where you can write your
+        professional summary and preview the document. Experience, education, languages and
+        skills arrive in the next module.
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn ep-btn-primary px-4">
+          Create CV and start editing
+          <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
+        </button>
+        <a class="btn btn-outline-secondary" href="{% url 'cvs:list' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>

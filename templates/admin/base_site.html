@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{{ title }} | {{ brand.site_name|default:"Site admin" }}{% endblock %}
+
+{% block branding %}
+  <div id="site-name">
+    <a href="{% url 'admin:index' %}">{{ brand.site_name|default:"Site admin" }}</a>
+  </div>
+  {% if brand.tagline %}<p class="ep-admin-tagline">{{ brand.tagline }}</p>{% endif %}
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    :root {
+      --primary: {{ brand.primary_color|default:"#003399" }};
+      --secondary: {{ brand.accent_color|default:"#FFCC00" }};
+      --link-fg: {{ brand.primary_color|default:"#003399" }};
+      --link-selected-fg: {{ brand.primary_color|default:"#003399" }};
+    }
+    #header { background: {{ brand.primary_color|default:"#003399" }}; }
+    .ep-admin-tagline { margin: 4px 0 0 42px; font-size: 12px; opacity: .8; }
+    .module h2, .module caption, .inline-group h2 { background: {{ brand.primary_color|default:"#003399" }}; }
+    div.breadcrumbs { background: color-mix(in srgb, {{ brand.primary_color|default:"#003399" }} 88%, black); }
+    .button, input[type=submit], input[type=button], .submit-row input, a.button { background: {{ brand.primary_color|default:"#003399" }}; }
+  </style>
+{% endblock %}
+
+{% block nav-global %}
+  <a href="{% url 'core:home' %}" style="color:#fff;opacity:.85;font-size:13px;margin-left:12px;">View site</a>
+{% endblock %}

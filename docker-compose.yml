@@ -1,0 +1,76 @@
+# Local "production-like" stack: Django + Gunicorn, Postgres, Redis.
+#
+#   cp .env.example .env
+#   docker compose up --build
+#   docker compose exec web python manage.py createsuperuser
+#
+# Then open http://localhost:8000
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cvbuilder
+      POSTGRES_USER: cvbuilder
+      POSTGRES_PASSWORD: cvbuilder
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cvbuilder -d cvbuilder"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-only-secret-change-me-please}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,[::1],web
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8000,http://127.0.0.1:8000
+      DJANGO_SECURE_SSL_REDIRECT: "false"
+      DJANGO_SECURE_HSTS_SECONDS: "0"
+      DJANGO_SESSION_COOKIE_SECURE: "false"
+      DJANGO_CSRF_COOKIE_SECURE: "false"
+      DJANGO_USE_X_FORWARDED_HOST: "false"
+      DJANGO_STATIC_URL: /static/
+      DATABASE_URL: postgresql://cvbuilder:cvbuilder@db:5432/cvbuilder
+      REDIS_URL: redis://redis:6379/1
+      DB_CONN_MAX_AGE: "60"
+      DB_DISABLE_SERVER_SIDE_CURSORS: "true"
+      DJANGO_DEFAULT_FROM_EMAIL: Europass CV Builder <no-reply@localhost>
+      CLOUDINARY_UPLOAD_FOLDER: cvbuilder
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn config.wsgi:application
+             --bind 0.0.0.0:8000
+             --workers 3
+             --threads 4
+             --timeout 120
+             --access-logfile -
+             --error-logfile -"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  postgres-data:

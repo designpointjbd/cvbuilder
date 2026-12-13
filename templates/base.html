@@ -1,0 +1,55 @@
+{% load static %}<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ brand.site_name|default:"Europass CV Builder" }}{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}{{ brand.meta_description|default:brand.tagline }}{% endblock %}">
+  <meta name="theme-color" content="{{ brand.primary_color|default:'#003399' }}">
+
+  {% if brand.favicon %}
+    <link rel="icon" href="{{ brand.favicon.url }}">
+  {% else %}
+    <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  {% endif %}
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{% block og_title %}{{ brand.site_name|default:"Europass CV Builder" }}{% endblock %}">
+  <meta property="og:description" content="{{ brand.meta_description|default:brand.tagline }}">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  {% if brand.logo %}<meta property="og:image" content="{{ brand.logo.url }}">{% endif %}
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>
+    :root {
+      --ep-blue: {{ brand.primary_color|default:"#003399" }};
+      --ep-yellow: {{ brand.accent_color|default:"#FFCC00" }};
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100"
+      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a class="visually-hidden-focusable ep-skip-link" href="#main">Skip to content</a>
+
+  {% include "partials/navbar.html" %}
+
+  <main id="main" class="flex-grow-1">
+    {% include "partials/messages.html" %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% include "partials/footer.html" %}
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container"></div>
+
+  <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}" defer></script>
+  <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

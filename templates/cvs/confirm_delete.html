@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ cv.title }} · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-6">
+        <nav aria-label="Breadcrumb" class="mb-3">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'cvs:list' %}">My CVs</a></li>
+            <li class="breadcrumb-item"><a href="{{ cv.get_absolute_url }}">{{ cv.title }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Delete</li>
+          </ol>
+        </nav>
+
+        <div class="card ep-card border-0">
+          <div class="card-body p-4 p-lg-5 text-center">
+            <div class="ep-icon-badge ep-icon-badge-danger ep-icon-badge-lg mx-auto mb-3" aria-hidden="true">!</div>
+            <h1 class="h3 fw-bold mb-2">Delete “{{ cv.title }}”?</h1>
+            <p class="text-secondary mb-4">
+              This permanently removes the CV and any content attached to it.
+              This action cannot be undone.
+            </p>
+
+            <form method="post" action="{% url 'cvs:delete' cv.pk %}" class="d-flex flex-wrap justify-content-center gap-2">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger px-4">Yes, delete this CV</button>
+              <a class="btn btn-outline-secondary px-4" href="{{ cv.get_absolute_url }}">Cancel</a>
+            </form>
+          </div>
+        </div>
+
+        <p class="small text-secondary text-center mt-3 mb-0">
+          Tip: use <strong>Duplicate</strong> instead if you want to keep a backup.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

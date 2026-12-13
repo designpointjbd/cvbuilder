@@ -1,0 +1,18 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+  {% if prev %}
+    <button type="button" class="btn btn-outline-secondary" data-step-go="{{ prev }}">
+      ← Back
+    </button>
+  {% else %}
+    <span></span>
+  {% endif %}
+  {% if next %}
+    <button type="button" class="btn ep-btn-primary px-4" data-step-go="{{ next }}">
+      Continue →
+    </button>
+  {% else %}
+    <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}">
+      Open full editor
+    </a>
+  {% endif %}
+</div>

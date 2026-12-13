@@ -1,0 +1,14 @@
+<div class="fw-semibold">{{ item.name }}</div>
+{% if item.job_title or item.company %}
+  <div class="small text-secondary">
+    {{ item.job_title }}{% if item.job_title and item.company %} · {% endif %}{{ item.company }}
+  </div>
+{% endif %}
+{% if item.relationship %}<div class="small text-secondary">{{ item.relationship }}</div>{% endif %}
+{% if item.email or item.phone %}
+  <div class="small text-secondary">
+    {% if item.email %}{{ item.email }}{% endif %}
+    {% if item.email and item.phone %} · {% endif %}
+    {% if item.phone %}{{ item.phone }}{% endif %}
+  </div>
+{% endif %}

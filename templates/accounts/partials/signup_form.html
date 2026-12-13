@@ -1,0 +1,67 @@
+{% load static %}
+<div id="auth-card" class="card ep-card border-0 shadow-sm">
+  <div class="card-body p-4 p-md-5">
+    <h1 class="h3 fw-bold mb-1">Create your free account</h1>
+    <p class="text-secondary mb-4">Start building your Europass CV in minutes.</p>
+
+    <form method="post" action="{% url 'accounts:signup' %}"
+          hx-post="{% url 'accounts:signup' %}" hx-target="#auth-card" hx-swap="outerHTML"
+          hx-disabled-elt="find button[type='submit']">
+      {% csrf_token %}
+      {% include "partials/form_errors.html" %}
+
+      <div class="row">
+        <div class="col-sm-6">{% include "partials/field.html" with field=form.first_name %}</div>
+        <div class="col-sm-6">{% include "partials/field.html" with field=form.last_name %}</div>
+      </div>
+
+      {% include "partials/field.html" with field=form.email %}
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="{{ form.password1.id_for_label }}">
+          {{ form.password1.label }} <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <div class="ep-password-wrap">
+          {{ form.password1 }}
+          <button type="button" class="ep-password-toggle" data-toggle-password="{{ form.password1.id_for_label }}"
+                  aria-label="Show password">Show</button>
+        </div>
+        <div class="ep-strength mt-2" data-strength-for="{{ form.password1.id_for_label }}" hidden>
+          <div class="ep-strength-bar"><span></span></div>
+          <div class="ep-strength-label small text-secondary">Password strength</div>
+        </div>
+        {% for error in form.password1.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        {% if form.password1.help_text %}<div class="form-text small">{{ form.password1.help_text|safe }}</div>{% endif %}
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="{{ form.password2.id_for_label }}">
+          {{ form.password2.label }} <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <div class="ep-password-wrap">
+          {{ form.password2 }}
+          <button type="button" class="ep-password-toggle" data-toggle-password="{{ form.password2.id_for_label }}"
+                  aria-label="Show password">Show</button>
+        </div>
+        {% for error in form.password2.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+
+      <div class="form-check mb-4">
+        {{ form.accept_terms }}
+        <label class="form-check-label small" for="{{ form.accept_terms.id_for_label }}">
+          {{ form.accept_terms.label|safe }}
+        </label>
+        {% for error in form.accept_terms.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+
+      <button type="submit" class="btn ep-btn-primary w-100 btn-lg">
+        Create account
+        <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
+      </button>
+    </form>
+
+    <p class="text-center text-secondary mt-4 mb-0">
+      Already have an account? <a href="{% url 'accounts:login' %}" class="fw-semibold">Log in</a>
+    </p>
+  </div>
+</div>

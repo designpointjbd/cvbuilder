@@ -1,0 +1,16 @@
+# Files that never need to reach the Vercel build.
+.venv/
+venv/
+media/
+staticfiles/
+db.sqlite3
+db.sqlite3-journal
+frontend/worker/node_modules/
+frontend/worker/public/static/
+frontend/worker/.wrangler/
+**/__pycache__/
+**/*.pyc
+*.log
+.env
+.env.*
+!.env.example

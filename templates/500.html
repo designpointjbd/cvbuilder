@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Something went wrong · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-6">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-7 text-center">
+        <p class="display-1 fw-bolder ep-text-blue mb-0">500</p>
+        <h1 class="h2 fw-bold mb-3">Something went wrong on our side</h1>
+        <p class="text-secondary mb-4">We've been notified. Please try again in a moment.</p>
+        <a class="btn ep-btn-primary px-4" href="{% url 'core:home' %}">Go home</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

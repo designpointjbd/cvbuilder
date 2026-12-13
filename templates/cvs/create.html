@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Create a new CV · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-8 col-xl-7">
+        <nav aria-label="Breadcrumb" class="mb-3">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'cvs:list' %}">My CVs</a></li>
+            <li class="breadcrumb-item active" aria-current="page">New CV</li>
+          </ol>
+        </nav>
+
+        {% include "cvs/partials/create_form.html" %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

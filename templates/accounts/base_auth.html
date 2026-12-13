@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="ep-auth py-4 py-lg-5">
+  <div class="container">
+    <div class="row justify-content-center g-4 align-items-stretch">
+      <div class="col-lg-5 d-none d-lg-block">
+        <aside class="ep-auth-aside h-100 p-5 d-flex flex-column justify-content-between">
+          <div>
+            <span class="ep-pill ep-pill-light mb-4">EU-standard CVs</span>
+            <h2 class="display-6 fw-bolder lh-sm mb-3">Your next job starts with a great CV.</h2>
+            <p class="text-white-50 mb-4">{{ brand.tagline }}</p>
+            <ul class="ep-auth-list list-unstyled mb-0">
+              <li>Europass structure, ready in minutes</li>
+              <li>Clean PDF export for every application</li>
+              <li>Your data stays private and editable</li>
+            </ul>
+          </div>
+          <figure class="ep-auth-quote mb-0">
+            <blockquote class="blockquote mb-2">
+              <p class="mb-0">“A CV should open doors, not create homework.”</p>
+            </blockquote>
+            <figcaption class="small text-white-50">— The {{ brand.site_name }} team</figcaption>
+          </figure>
+        </aside>
+      </div>
+
+      <div class="col-md-9 col-lg-7 col-xl-6">
+        <div class="h-100 d-flex flex-column justify-content-center">
+          {% block auth_content %}{% endblock %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

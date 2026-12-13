@@ -1,0 +1,96 @@
+from django.contrib import admin
+
+from .models import (
+    AdditionalEntry,
+    Certification,
+    CV,
+    CVLanguage,
+    Education,
+    Project,
+    Reference,
+    Skill,
+    WorkExperience,
+)
+
+
+@admin.register(CV)
+class CVAdmin(admin.ModelAdmin):
+    list_display = ("title", "owner", "template", "language", "completion", "updated_at")
+    list_filter = ("template", "language", "created_at")
+    search_fields = ("title", "target_role", "summary", "owner__email", "first_name", "last_name")
+    autocomplete_fields = ("owner",)
+    readonly_fields = ("created_at", "updated_at")
+    date_hierarchy = "updated_at"
+    list_select_related = ("owner",)
+    ordering = ("-updated_at",)
+
+    fieldsets = (
+        (None, {"fields": ("owner", "title", "target_role", "summary")}),
+        (
+            "Personal details",
+            {"fields": ("first_name", "last_name", "email", "phone", "address", "photo")},
+        ),
+        ("Presentation", {"fields": ("template", "language")}),
+        ("Metadata", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
+    )
+
+
+class SectionAdmin(admin.ModelAdmin):
+    autocomplete_fields = ("cv",)
+    list_select_related = ("cv",)
+    readonly_fields = ("created_at", "updated_at")
+    ordering = ("-pk",)
+
+
+@admin.register(WorkExperience)
+class WorkExperienceAdmin(SectionAdmin):
+    list_display = ("designation", "company", "cv", "start_date", "end_date", "is_current")
+    list_filter = ("is_current", "start_date")
+    search_fields = ("designation", "company", "cv__title", "cv__owner__email")
+
+
+@admin.register(Education)
+class EducationAdmin(SectionAdmin):
+    list_display = ("degree", "institution", "cv", "start_date", "end_date", "grade")
+    list_filter = ("is_current", "start_date")
+    search_fields = ("degree", "institution", "cv__title", "cv__owner__email")
+
+
+@admin.register(Skill)
+class SkillAdmin(SectionAdmin):
+    list_display = ("name", "category", "level", "cv")
+    list_filter = ("category", "level")
+    search_fields = ("name", "cv__title", "cv__owner__email")
+
+
+@admin.register(CVLanguage)
+class CVLanguageAdmin(SectionAdmin):
+    list_display = ("name", "level", "certificate", "cv")
+    list_filter = ("level",)
+    search_fields = ("name", "cv__title", "cv__owner__email")
+
+
+@admin.register(Project)
+class ProjectAdmin(SectionAdmin):
+    list_display = ("title", "cv", "start_date", "end_date")
+    search_fields = ("title", "description", "cv__title", "cv__owner__email")
+
+
+@admin.register(Certification)
+class CertificationAdmin(SectionAdmin):
+    list_display = ("name", "issuer", "cv", "issue_date")
+    list_filter = ("issue_date",)
+    search_fields = ("name", "issuer", "cv__title", "cv__owner__email")
+
+
+@admin.register(Reference)
+class ReferenceAdmin(SectionAdmin):
+    list_display = ("name", "job_title", "company", "cv")
+    search_fields = ("name", "company", "cv__title", "cv__owner__email")
+
+
+@admin.register(AdditionalEntry)
+class AdditionalEntryAdmin(SectionAdmin):
+    list_display = ("title", "category", "cv")
+    list_filter = ("category",)
+    search_fields = ("title", "description", "cv__title", "cv__owner__email")
