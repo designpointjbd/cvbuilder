@@ -45,6 +45,9 @@ class AISettingsAdminTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'type="password"')
+        self.assertContains(response, 'class="ep-provider-table"')
+        self.assertContains(response, "Google Gemini")
+        self.assertContains(response, "DeepSeek")
         self.assertNotContains(response, "secret-key")
 
     def test_blank_api_key_preserves_existing_key(self):

@@ -140,6 +140,7 @@ class SitePageBlockInline(admin.StackedInline):
 @admin.register(AISettings)
 class AISettingsAdmin(admin.ModelAdmin):
     form = AISettingsAdminForm
+    change_form_template = "admin/core_aisettings_change_form.html"
     fields = (
         "enabled",
         "provider",

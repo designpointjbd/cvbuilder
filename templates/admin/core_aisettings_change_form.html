@@ -1,0 +1,245 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block field_sets %}
+<div class="module aligned ep-ai-admin">
+  <h2>AI assistant settings</h2>
+
+  <div class="ep-ai-general">
+    <div class="form-row">
+      {{ adminform.form.enabled.errors }}
+      <div>
+        <label for="{{ adminform.form.enabled.id_for_label }}">{{ adminform.form.enabled.label }}</label>
+        {{ adminform.form.enabled }}
+        {% if adminform.form.enabled.help_text %}
+          <div class="help">{{ adminform.form.enabled.help_text|safe }}</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="form-row">
+      {{ adminform.form.provider.errors }}
+      <div>
+        <label for="{{ adminform.form.provider.id_for_label }}">{{ adminform.form.provider.label }}</label>
+        {{ adminform.form.provider }}
+        {% if adminform.form.provider.help_text %}
+          <div class="help">{{ adminform.form.provider.help_text|safe }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="ep-provider-table-wrap">
+    <table class="ep-provider-table">
+      <thead>
+        <tr>
+          <th scope="col">Provider</th>
+          <th scope="col">Status</th>
+          <th scope="col">API key</th>
+          <th scope="col">Model</th>
+          <th scope="col">Options</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">
+            <strong>OpenAI-compatible</strong>
+            <span>Custom endpoint</span>
+          </th>
+          <td>
+            {% if original.api_key %}
+              <span class="ep-key-status ep-key-status-on">Configured</span>
+            {% else %}
+              <span class="ep-key-status">Not configured</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ adminform.form.api_key.errors }}
+            {{ adminform.form.api_key }}
+            <label class="ep-clear-key">{{ adminform.form.clear_api_key }} {{ adminform.form.clear_api_key.label }}</label>
+            <div class="help">{{ adminform.form.api_key.help_text|safe }}</div>
+          </td>
+          <td>
+            {{ adminform.form.model.errors }}
+            {{ adminform.form.model }}
+          </td>
+          <td>
+            <label for="{{ adminform.form.api_url.id_for_label }}">API URL</label>
+            {{ adminform.form.api_url.errors }}
+            {{ adminform.form.api_url }}
+            <div class="help">{{ adminform.form.api_url.help_text|safe }}</div>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">
+            <strong>Groq</strong>
+            <span>Fast managed inference</span>
+          </th>
+          <td>
+            {% if original.groq_api_key %}
+              <span class="ep-key-status ep-key-status-on">Configured</span>
+            {% else %}
+              <span class="ep-key-status">Not configured</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ adminform.form.groq_api_key.errors }}
+            {{ adminform.form.groq_api_key }}
+            <label class="ep-clear-key">{{ adminform.form.clear_groq_api_key }} {{ adminform.form.clear_groq_api_key.label }}</label>
+            <div class="help">{{ adminform.form.groq_api_key.help_text|safe }}</div>
+          </td>
+          <td>
+            {{ adminform.form.groq_model.errors }}
+            {{ adminform.form.groq_model }}
+          </td>
+          <td>
+            <span class="ep-fixed-url">{{ adminform.form.instance.GROQ_API_URL }}</span>
+            <div class="help">Fixed Groq endpoint</div>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">
+            <strong>Google Gemini</strong>
+            <span>Google managed inference</span>
+          </th>
+          <td>
+            {% if original.gemini_api_key %}
+              <span class="ep-key-status ep-key-status-on">Configured</span>
+            {% else %}
+              <span class="ep-key-status">Not configured</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ adminform.form.gemini_api_key.errors }}
+            {{ adminform.form.gemini_api_key }}
+            <label class="ep-clear-key">{{ adminform.form.clear_gemini_api_key }} {{ adminform.form.clear_gemini_api_key.label }}</label>
+            <div class="help">{{ adminform.form.gemini_api_key.help_text|safe }}</div>
+          </td>
+          <td>
+            {{ adminform.form.gemini_model.errors }}
+            {{ adminform.form.gemini_model }}
+          </td>
+          <td>
+            <span class="ep-fixed-url">{{ adminform.form.instance.GEMINI_API_URL }}</span>
+            <div class="help">Fixed Gemini endpoint</div>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">
+            <strong>DeepSeek</strong>
+            <span>DeepSeek managed inference</span>
+          </th>
+          <td>
+            {% if original.deepseek_api_key %}
+              <span class="ep-key-status ep-key-status-on">Configured</span>
+            {% else %}
+              <span class="ep-key-status">Not configured</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ adminform.form.deepseek_api_key.errors }}
+            {{ adminform.form.deepseek_api_key }}
+            <label class="ep-clear-key">{{ adminform.form.clear_deepseek_api_key }} {{ adminform.form.clear_deepseek_api_key.label }}</label>
+            <div class="help">{{ adminform.form.deepseek_api_key.help_text|safe }}</div>
+          </td>
+          <td>
+            {{ adminform.form.deepseek_model.errors }}
+            {{ adminform.form.deepseek_model }}
+          </td>
+          <td>
+            <span class="ep-fixed-url">{{ adminform.form.instance.DEEPSEEK_API_URL }}</span>
+            <div class="help">Fixed DeepSeek endpoint</div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .ep-ai-admin {
+    max-width: 1280px;
+  }
+  .ep-ai-general {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(180px, 1fr));
+    gap: 16px;
+    padding: 12px 14px;
+  }
+  .ep-ai-general .form-row {
+    border: 0;
+    padding: 8px 0;
+  }
+  .ep-provider-table-wrap {
+    overflow-x: auto;
+    border-top: 1px solid var(--hairline-color);
+  }
+  .ep-provider-table {
+    width: 100%;
+    min-width: 920px;
+    border-collapse: collapse;
+  }
+  .ep-provider-table th,
+  .ep-provider-table td {
+    border-bottom: 1px solid var(--hairline-color);
+    border-right: 1px solid var(--hairline-color);
+    padding: 14px;
+    vertical-align: top;
+  }
+  .ep-provider-table th:last-child,
+  .ep-provider-table td:last-child {
+    border-right: 0;
+  }
+  .ep-provider-table thead th {
+    background: var(--darkened-bg);
+    color: var(--body-fg);
+    font-size: 12px;
+  }
+  .ep-provider-table tbody th strong,
+  .ep-provider-table tbody th span {
+    display: block;
+  }
+  .ep-provider-table tbody th span {
+    color: var(--body-quiet-color);
+    font-weight: normal;
+    margin-top: 5px;
+  }
+  .ep-provider-table input[type="text"],
+  .ep-provider-table input[type="password"],
+  .ep-provider-table input[type="url"],
+  .ep-provider-table select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .ep-clear-key {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  .ep-key-status {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--darkened-bg);
+    color: var(--body-quiet-color);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .ep-key-status-on {
+    background: #dff3e4;
+    color: #176a32;
+  }
+  .ep-fixed-url {
+    display: block;
+    overflow-wrap: anywhere;
+    font-family: monospace;
+    font-size: 11px;
+  }
+  @media (max-width: 760px) {
+    .ep-ai-general {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
