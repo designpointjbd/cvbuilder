@@ -243,8 +243,9 @@ pooled endpoint also set `DB_DISABLE_SERVER_SIDE_CURSORS=true`.
 
 ### 2. Django on Vercel
 
-The repo includes `vercel.json` and `api/index.py` (WSGI entrypoint, Python 3.13
-runtime). Import the project, then set these environment variables for
+The repo includes `.python-version` (Python 3.13), `vercel.json` and
+`api/index.py` (WSGI entrypoint). Vercel detects the Python runtime from the
+entrypoint. Import the project, then set these environment variables for
 Production/Preview:
 
 ```
