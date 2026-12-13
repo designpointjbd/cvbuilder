@@ -135,9 +135,11 @@ repository when you're ready to publish.
 # From the workspace root, in the backend terminal:
 Set-Location backend
 
-# 1. Virtualenv + dependencies
-python3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+# 1. Reuse the existing workspace environment, or create a backend-local one.
+..\.venv\Scripts\Activate.ps1
+# Alternatively:
+# python3.13 -m venv .venv
+# .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
 # 2. Environment
