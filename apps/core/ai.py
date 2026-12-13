@@ -12,6 +12,7 @@ QUOTA_ERROR_CODES = {
     "insufficient_funds",
     "insufficient_quota",
     "quota_exceeded",
+    "resource_exhausted",
 }
 
 
@@ -45,9 +46,12 @@ def complete(
     user_prompt: str,
     max_tokens: int,
 ) -> str:
+    api_url = getattr(config, "effective_api_url", config.api_url)
+    model = getattr(config, "effective_model", config.model)
+    api_key = getattr(config, "effective_api_key", config.api_key)
     request_body = json.dumps(
         {
-            "model": config.model,
+            "model": model,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -58,11 +62,11 @@ def complete(
         ensure_ascii=False,
     ).encode("utf-8")
     request = Request(
-        config.api_url,
+        api_url,
         data=request_body,
         headers={
             "Accept": "application/json",
-            "Authorization": f"Bearer {config.api_key}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
         method="POST",

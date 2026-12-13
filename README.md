@@ -229,6 +229,12 @@ local/compose use).
 ## Admin
 
 - `/admin/` — users, CVs, built-in CV templates, website pages and user activity.
+- AI configuration supports a generic OpenAI-compatible provider, Groq, Google Gemini or DeepSeek.
+  Choose **Groq** and enter a key starting with `gsk_`, or choose **Google Gemini**
+  and enter an API key from Google AI Studio, or choose **DeepSeek** and enter a
+  DeepSeek API key. Select a model for the chosen provider.
+  Provider keys are masked in admin and stored in the application database;
+  restrict database and backup access.
 - "Site settings" is a singleton: opening the changelist jumps straight to the
   edit form, and deletion is disabled.
 - Changes invalidate the cache immediately; no restart needed.

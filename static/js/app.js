@@ -180,6 +180,7 @@
 
     var nav = builder.querySelector("[data-builder-nav]");
     var panels = builder.querySelectorAll("[data-builder-panel]");
+    window.activateBuilderStep = activate;
 
     function activate(name, updateUrl) {
       if (!name) return;
@@ -196,6 +197,8 @@
         Array.prototype.forEach.call(nav.querySelectorAll("[data-step]"), function (link) {
           var active = link.getAttribute("data-step") === name;
           link.classList.toggle("is-active", active);
+          link.setAttribute("aria-selected", active ? "true" : "false");
+          link.tabIndex = active ? 0 : -1;
           if (active) link.setAttribute("aria-current", "step");
           else link.removeAttribute("aria-current");
         });
@@ -208,6 +211,26 @@
       }
     }
 
+    var initial = nav && nav.querySelector("[aria-current='step']");
+    activate(initial ? initial.getAttribute("data-step") : "basics", false);
+
+    if (nav) {
+      nav.addEventListener("keydown", function (event) {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        var links = Array.prototype.slice.call(nav.querySelectorAll("[data-step]"));
+        var current = links.indexOf(document.activeElement);
+        if (current < 0) return;
+        event.preventDefault();
+        var nextIndex = current;
+        if (event.key === "ArrowLeft") nextIndex = Math.max(0, current - 1);
+        if (event.key === "ArrowRight") nextIndex = Math.min(links.length - 1, current + 1);
+        if (event.key === "Home") nextIndex = 0;
+        if (event.key === "End") nextIndex = links.length - 1;
+        links[nextIndex].focus();
+        links[nextIndex].click();
+      });
+    }
+
     builder.addEventListener("click", function (event) {
       if (!(event.target instanceof Element)) return;
       var trigger = event.target.closest("[data-step], [data-step-go]");
@@ -215,9 +238,23 @@
       var name = trigger.getAttribute("data-step-go") || trigger.getAttribute("data-step");
       if (!name) return;
       event.preventDefault();
+
+      if (trigger.hasAttribute("data-step-go")) {
+        var activePanel = builder.querySelector("[data-builder-panel]:not([hidden])");
+        var form = activePanel && activePanel.querySelector("form[data-autosave-form]");
+        if (form && window.htmx) {
+          window.__pendingBuilderTarget = name;
+          form.addEventListener("invalid", function () {
+            window.__pendingBuilderTarget = null;
+          }, true);
+          if (typeof form.requestSubmit === "function") form.requestSubmit();
+          else window.htmx.trigger(form, "submit");
+          return;
+        }
+      }
+
       activate(name, true);
-      var panel = builder.querySelector('[data-builder-panel="' + name + '"]');
-      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (nav) nav.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   }
 
@@ -258,6 +295,19 @@
             setSaveStatus("Not saved — check this entry", "error");
           }
         }
+        if (window.__pendingBuilderTarget) {
+          var pendingTarget = window.__pendingBuilderTarget;
+          window.__pendingBuilderTarget = null;
+          window.setTimeout(function () {
+            var status = document.getElementById("builder-save-status");
+            if (status && status.classList.contains("is-error")) return;
+            if (typeof window.activateBuilderStep === "function") {
+              window.activateBuilderStep(pendingTarget, true);
+              var nav = document.querySelector("[data-builder-nav]");
+              if (nav) nav.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }, 50);
+        }
         // Drop any picked file so a later keystroke does not re-upload the same photo.
         var file = elt.querySelector('input[type="file"]');
         if (file && file.value) file.value = "";
@@ -266,6 +316,7 @@
 
       var status = event.detail.xhr ? event.detail.xhr.status : 0;
       if (status === 0) return;
+      if (window.__pendingBuilderTarget) window.__pendingBuilderTarget = null;
       setSaveStatus("Couldn't save — try again", "error");
     });
   }

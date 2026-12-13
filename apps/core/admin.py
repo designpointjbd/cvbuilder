@@ -8,6 +8,18 @@ from .models import AISettings, SitePage, SitePageBlock, SiteSettings, UserActiv
 
 
 class AISettingsAdminForm(forms.ModelForm):
+    groq_model = forms.CharField(
+        required=False,
+        initial=AISettings.GROQ_DEFAULT_MODEL,
+    )
+    gemini_model = forms.CharField(
+        required=False,
+        initial=AISettings.GEMINI_DEFAULT_MODEL,
+    )
+    deepseek_model = forms.CharField(
+        required=False,
+        initial=AISettings.DEEPSEEK_DEFAULT_MODEL,
+    )
     api_key = forms.CharField(
         required=False,
         label="API key",
@@ -24,17 +36,98 @@ class AISettingsAdminForm(forms.ModelForm):
         required=False,
         label="Clear stored API key",
     )
+    groq_api_key = forms.CharField(
+        required=False,
+        label="Groq API key",
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"autocomplete": "new-password"},
+        ),
+        help_text=(
+            "Add or replace the key starting with gsk_. "
+            "Leave blank to keep the existing Groq key."
+        ),
+    )
+    clear_groq_api_key = forms.BooleanField(
+        required=False,
+        label="Clear stored Groq API key",
+    )
+    gemini_api_key = forms.CharField(
+        required=False,
+        label="Google Gemini API key",
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"autocomplete": "new-password"},
+        ),
+        help_text=(
+            "Add or replace the Gemini API key from Google AI Studio. "
+            "Leave blank to keep the existing Gemini key."
+        ),
+    )
+    clear_gemini_api_key = forms.BooleanField(
+        required=False,
+        label="Clear stored Gemini API key",
+    )
+    deepseek_api_key = forms.CharField(
+        required=False,
+        label="DeepSeek API key",
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"autocomplete": "new-password"},
+        ),
+        help_text=(
+            "Add or replace the DeepSeek API key. "
+            "Leave blank to keep the existing DeepSeek key."
+        ),
+    )
+    clear_deepseek_api_key = forms.BooleanField(
+        required=False,
+        label="Clear stored DeepSeek API key",
+    )
 
     class Meta:
         model = AISettings
-        fields = ("enabled", "api_url", "model", "api_key")
+        fields = (
+            "enabled",
+            "provider",
+            "groq_api_key",
+            "groq_model",
+            "gemini_api_key",
+            "gemini_model",
+            "deepseek_api_key",
+            "deepseek_model",
+            "api_url",
+            "model",
+            "api_key",
+        )
 
     def clean(self):
         cleaned_data = super().clean()
+        cleaned_data["groq_model"] = (
+            cleaned_data.get("groq_model") or AISettings.GROQ_DEFAULT_MODEL
+        )
+        cleaned_data["gemini_model"] = (
+            cleaned_data.get("gemini_model") or AISettings.GEMINI_DEFAULT_MODEL
+        )
+        cleaned_data["deepseek_model"] = (
+            cleaned_data.get("deepseek_model") or AISettings.DEEPSEEK_DEFAULT_MODEL
+        )
         if cleaned_data.get("clear_api_key"):
             cleaned_data["api_key"] = ""
         elif not cleaned_data.get("api_key"):
             cleaned_data["api_key"] = self.instance.api_key or ""
+        if cleaned_data.get("clear_groq_api_key"):
+            cleaned_data["groq_api_key"] = ""
+        elif not cleaned_data.get("groq_api_key"):
+            cleaned_data["groq_api_key"] = self.instance.groq_api_key or ""
+        if cleaned_data.get("clear_gemini_api_key"):
+            cleaned_data["gemini_api_key"] = ""
+        elif not cleaned_data.get("gemini_api_key"):
+            cleaned_data["gemini_api_key"] = self.instance.gemini_api_key or ""
+        if cleaned_data.get("clear_deepseek_api_key"):
+            cleaned_data["deepseek_api_key"] = ""
+        elif not cleaned_data.get("deepseek_api_key"):
+            cleaned_data["deepseek_api_key"] = self.instance.deepseek_api_key or ""
         return cleaned_data
 
 
@@ -49,6 +142,19 @@ class AISettingsAdmin(admin.ModelAdmin):
     form = AISettingsAdminForm
     fields = (
         "enabled",
+        "provider",
+        "groq_api_key",
+        "clear_groq_api_key",
+        "groq_model",
+        "has_groq_api_key",
+        "gemini_api_key",
+        "clear_gemini_api_key",
+        "gemini_model",
+        "has_gemini_api_key",
+        "deepseek_api_key",
+        "clear_deepseek_api_key",
+        "deepseek_model",
+        "has_deepseek_api_key",
         "api_url",
         "model",
         "api_key",
@@ -56,7 +162,13 @@ class AISettingsAdmin(admin.ModelAdmin):
         "has_api_key",
         "updated_at",
     )
-    readonly_fields = ("has_api_key", "updated_at")
+    readonly_fields = (
+        "has_api_key",
+        "has_groq_api_key",
+        "has_gemini_api_key",
+        "has_deepseek_api_key",
+        "updated_at",
+    )
 
     def has_add_permission(self, request) -> bool:
         return False
@@ -80,6 +192,18 @@ class AISettingsAdmin(admin.ModelAdmin):
     @admin.display(boolean=True, description="API key configured")
     def has_api_key(self, obj) -> bool:
         return bool(obj and obj.api_key)
+
+    @admin.display(boolean=True, description="Groq API key configured")
+    def has_groq_api_key(self, obj) -> bool:
+        return bool(obj and obj.groq_api_key)
+
+    @admin.display(boolean=True, description="Gemini API key configured")
+    def has_gemini_api_key(self, obj) -> bool:
+        return bool(obj and obj.gemini_api_key)
+
+    @admin.display(boolean=True, description="DeepSeek API key configured")
+    def has_deepseek_api_key(self, obj) -> bool:
+        return bool(obj and obj.deepseek_api_key)
 
 
 @admin.register(SitePage)

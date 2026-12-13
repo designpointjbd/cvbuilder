@@ -127,6 +127,10 @@ class BuilderPageTests(CVTestMixin, TestCase):
         self.assertContains(response, 'id="id_primary_color"')
         self.assertContains(response, 'id="id_accent_color"')
         self.assertContains(response, 'id="id_font_family"')
+        self.assertContains(response, 'role="tablist"')
+        self.assertContains(response, 'role="tabpanel"')
+        self.assertContains(response, "Review & download")
+        self.assertContains(response, "Save & continue")
         self.assertContains(response, "Python")
 
     def test_deep_link_activates_step(self):

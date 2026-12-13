@@ -811,13 +811,17 @@ a:hover { text-decoration: underline; }
    Live CV builder (Module 5)
    -------------------------------------------------------------------------- */
 .ep-builder-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  display: flex;
+  overflow-x: auto;
   gap: .5rem;
+  padding: .15rem .15rem .55rem;
+  scrollbar-width: thin;
 }
 
 .ep-builder-step {
   display: flex;
+  flex: 1 0 132px;
+  max-width: 172px;
   gap: .65rem;
   align-items: flex-start;
   padding: .65rem .8rem;
@@ -837,6 +841,19 @@ a:hover { text-decoration: underline; }
   border-color: var(--ep-blue);
   background: #eef3ff;
   box-shadow: 0 0 0 3px rgba(0, 51, 153, .08);
+}
+.ep-builder-step.is-complete:not(.is-active) {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.ep-builder-step.is-complete .ep-builder-step-num {
+  background: #dcfce7;
+  color: #047857;
+}
+
+.ep-builder-step:focus-visible {
+  outline: 3px solid rgba(0, 51, 153, .22);
+  outline-offset: 2px;
 }
 
 .ep-builder-step.is-upcoming {

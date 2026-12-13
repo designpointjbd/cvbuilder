@@ -34,13 +34,15 @@
 
     <div class="row g-4 align-items-start">
       <div class="col-lg-7">
-        <nav class="ep-builder-steps mb-4" data-builder-nav aria-label="Builder steps">
+        <nav class="ep-builder-steps mb-4" data-builder-nav role="tablist" aria-label="Builder steps">
           {% for step in steps %}
             <a href="?step={{ step.slug }}"
-               class="ep-builder-step{% if step.slug == active_step %} is-active{% endif %}"
+               class="ep-builder-step{% if step.slug == active_step %} is-active{% endif %}{% if step.is_complete %} is-complete{% endif %}"
                data-step="{{ step.slug }}"
+               role="tab"
+               aria-controls="builder-panel-{{ step.slug }}"
                {% if step.slug == active_step %}aria-current="step"{% endif %}>
-              <span class="ep-builder-step-num">{{ step.number }}</span>
+              <span class="ep-builder-step-num">{% if step.is_complete %}✓{% else %}{{ step.number }}{% endif %}</span>
               <span class="min-w-0">
                 <span class="ep-builder-step-label">{{ step.label }}</span>
                 <span class="ep-builder-step-hint">{{ step.hint }}</span>
@@ -50,7 +52,7 @@
         </nav>
 
         {# ---------------------------------------------------------- Step 1 #}
-        <div class="ep-builder-panel" data-builder-panel="basics"
+        <div class="ep-builder-panel" id="builder-panel-basics" role="tabpanel" data-builder-panel="basics"
              {% if active_step != "basics" %}hidden{% endif %}>
           <div class="card ep-card border-0 mb-4">
             <div class="card-body p-4 p-lg-5">
@@ -104,14 +106,14 @@
         </div>
 
         {# ---------------------------------------------------------- Step 2 #}
-        <div class="ep-builder-panel" data-builder-panel="personal"
+        <div class="ep-builder-panel" id="builder-panel-personal" role="tabpanel" data-builder-panel="personal"
              {% if active_step != "personal" %}hidden{% endif %}>
           {% include "cvs/partials/personal.html" with autosave=True %}
           {% include "cvs/partials/builder_panel_nav.html" with prev="basics" next="summary" %}
         </div>
 
         {# ---------------------------------------------------------- Step 3 #}
-        <div class="ep-builder-panel" data-builder-panel="summary"
+        <div class="ep-builder-panel" id="builder-panel-summary" role="tabpanel" data-builder-panel="summary"
              {% if active_step != "summary" %}hidden{% endif %}>
           <div class="card ep-card border-0 mb-4">
             <div class="card-body p-4 p-lg-5">
@@ -212,7 +214,7 @@
         </div>
 
         {# ---------------------------------------------------------- Step 4 #}
-        <div class="ep-builder-panel" data-builder-panel="experience"
+        <div class="ep-builder-panel" id="builder-panel-experience" role="tabpanel" data-builder-panel="experience"
              {% if active_step != "experience" %}hidden{% endif %}>
           {% with section=sections_by_slug.experience %}
             {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
@@ -221,7 +223,7 @@
         </div>
 
         {# ---------------------------------------------------------- Step 5 #}
-        <div class="ep-builder-panel" data-builder-panel="education"
+        <div class="ep-builder-panel" id="builder-panel-education" role="tabpanel" data-builder-panel="education"
              {% if active_step != "education" %}hidden{% endif %}>
           {% with section=sections_by_slug.education %}
             {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
@@ -230,7 +232,7 @@
         </div>
 
         {# ---------------------------------------------------------- Step 6 #}
-        <div class="ep-builder-panel" data-builder-panel="skills"
+        <div class="ep-builder-panel" id="builder-panel-skills" role="tabpanel" data-builder-panel="skills"
              {% if active_step != "skills" %}hidden{% endif %}>
           {% with section=sections_by_slug.skills %}
             {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
@@ -239,7 +241,7 @@
         </div>
 
         {# ---------------------------------------------------------- Step 7 #}
-        <div class="ep-builder-panel" data-builder-panel="languages"
+        <div class="ep-builder-panel" id="builder-panel-languages" role="tabpanel" data-builder-panel="languages"
              {% if active_step != "languages" %}hidden{% endif %}>
           {% with section=sections_by_slug.languages %}
             {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
@@ -248,11 +250,11 @@
         </div>
 
         {# ---------------------------------------------------------- Step 8 #}
-        <div class="ep-builder-panel" data-builder-panel="extras"
+        <div class="ep-builder-panel" id="builder-panel-extras" role="tabpanel" data-builder-panel="extras"
              {% if active_step != "extras" %}hidden{% endif %}>
           <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
             <div>
-              <h2 class="h5 fw-bold mb-1">Extras</h2>
+              <h2 class="h5 fw-bold mb-1">Review & download</h2>
               <p class="text-secondary small mb-0">
                 Add only what strengthens your application — quality beats quantity.
               </p>
@@ -272,7 +274,7 @@
             {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
 
-          {% include "cvs/partials/builder_panel_nav.html" with prev="languages" next="" %}
+          {% include "cvs/partials/builder_panel_nav.html" with prev="languages" next="" download=True %}
         </div>
       </div>
 

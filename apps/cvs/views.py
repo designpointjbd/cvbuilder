@@ -58,7 +58,7 @@ BUILDER_STEPS: tuple[tuple[str, str, str], ...] = (
     ("education", "Education", "Degrees and training"),
     ("skills", "Skills", "Technical and soft skills"),
     ("languages", "Languages", "Languages and levels"),
-    ("extras", "Extras", "Projects, certificates, references"),
+    ("extras", "Review", "Extras, PDF and download"),
 )
 BUILDER_STEP_SLUGS = {slug for slug, _, _ in BUILDER_STEPS}
 EXTRA_SECTION_SLUGS = ("projects", "certifications", "references", "additional")
@@ -312,11 +312,31 @@ def _builder_step(value: str | None) -> str:
 
 def _builder_context(cv: CV, active_step: str = "basics") -> dict:
     sections = {section["spec"].slug: section for section in editor_sections(cv)}
+    step_complete = {
+        "basics": bool(cv.title.strip() and cv.target_role.strip()),
+        "personal": bool(
+            (cv.first_name.strip() or cv.owner.first_name.strip())
+            and (cv.last_name.strip() or cv.owner.last_name.strip())
+            and cv.contact_email
+        ),
+        "summary": bool(cv.summary.strip()),
+        "experience": cv.experiences.exists(),
+        "education": cv.education.exists(),
+        "skills": cv.skills.exists(),
+        "languages": cv.cv_languages.exists(),
+        "extras": cv.completion >= 80,
+    }
     return {
         "cv": cv,
         "active_step": active_step,
         "steps": [
-            {"slug": slug, "label": label, "hint": hint, "number": number}
+            {
+                "slug": slug,
+                "label": label,
+                "hint": hint,
+                "number": number,
+                "is_complete": step_complete[slug],
+            }
             for number, (slug, label, hint) in enumerate(BUILDER_STEPS, start=1)
         ],
         "sections_by_slug": sections,

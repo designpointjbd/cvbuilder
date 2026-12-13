@@ -8,11 +8,18 @@
   {% endif %}
   {% if next %}
     <button type="button" class="btn ep-btn-primary px-4" data-step-go="{{ next }}">
-      Continue →
+      Save & continue →
     </button>
+  {% elif download %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn ep-btn-primary" href="{% url 'cvs:print' cv.pk %}" target="_blank" rel="noopener">
+        Download PDF
+      </a>
+      <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}">
+        Open full editor
+      </a>
+    </div>
   {% else %}
-    <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}">
-      Open full editor
-    </a>
+    <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}">Open full editor</a>
   {% endif %}
 </div>

@@ -219,10 +219,30 @@ class AISettings(models.Model):
     """Superuser-managed OpenAI-compatible API settings."""
 
     SINGLETON_PK = 1
+    GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+    GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile"
+    GEMINI_API_URL = (
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    )
+    GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+    DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
+    DEEPSEEK_DEFAULT_MODEL = "deepseek-chat"
+
+    class Provider(models.TextChoices):
+        OPENAI_COMPATIBLE = "openai-compatible", "OpenAI-compatible"
+        GROQ = "groq", "Groq"
+        GEMINI = "gemini", "Google Gemini"
+        DEEPSEEK = "deepseek", "DeepSeek"
 
     enabled = models.BooleanField(
         default=False,
         help_text="Enable AI tools for users who choose AI mode.",
+    )
+    provider = models.CharField(
+        max_length=20,
+        choices=Provider.choices,
+        default=Provider.OPENAI_COMPATIBLE,
+        help_text="Choose Groq, Gemini or DeepSeek, or configure an OpenAI-compatible endpoint.",
     )
     api_url = models.URLField(
         max_length=500,
@@ -231,6 +251,36 @@ class AISettings(models.Model):
     )
     model = models.CharField(max_length=120, blank=True)
     api_key = models.CharField(max_length=500, blank=True)
+    groq_api_key = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Groq API key used only when the Groq provider is selected.",
+    )
+    groq_model = models.CharField(
+        max_length=120,
+        default=GROQ_DEFAULT_MODEL,
+        help_text="Groq model used for summaries, suggestions, cover letters and ATS checks.",
+    )
+    gemini_api_key = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Google Gemini API key used only when Gemini is selected.",
+    )
+    gemini_model = models.CharField(
+        max_length=120,
+        default=GEMINI_DEFAULT_MODEL,
+        help_text="Gemini model used for summaries, suggestions, cover letters and ATS checks.",
+    )
+    deepseek_api_key = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="DeepSeek API key used only when DeepSeek is selected.",
+    )
+    deepseek_model = models.CharField(
+        max_length=120,
+        default=DEEPSEEK_DEFAULT_MODEL,
+        help_text="DeepSeek model used for summaries, suggestions, cover letters and ATS checks.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -247,7 +297,57 @@ class AISettings(models.Model):
 
     @property
     def is_configured(self) -> bool:
-        return bool(self.enabled and self.api_url and self.model.strip() and self.api_key)
+        if not self.enabled:
+            return False
+        if self.provider == self.Provider.GROQ:
+            return bool(
+                self.GROQ_API_URL
+                and self.groq_model.strip()
+                and self.groq_api_key
+            )
+        if self.provider == self.Provider.GEMINI:
+            return bool(
+                self.GEMINI_API_URL
+                and self.gemini_model.strip()
+                and self.gemini_api_key
+            )
+        if self.provider == self.Provider.DEEPSEEK:
+            return bool(
+                self.DEEPSEEK_API_URL
+                and self.deepseek_model.strip()
+                and self.deepseek_api_key
+            )
+        return bool(self.api_url and self.model.strip() and self.api_key)
+
+    @property
+    def effective_api_url(self) -> str:
+        if self.provider == self.Provider.GROQ:
+            return self.GROQ_API_URL
+        if self.provider == self.Provider.GEMINI:
+            return self.GEMINI_API_URL
+        if self.provider == self.Provider.DEEPSEEK:
+            return self.DEEPSEEK_API_URL
+        return self.api_url
+
+    @property
+    def effective_model(self) -> str:
+        if self.provider == self.Provider.GROQ:
+            return self.groq_model.strip() or self.GROQ_DEFAULT_MODEL
+        if self.provider == self.Provider.GEMINI:
+            return self.gemini_model.strip() or self.GEMINI_DEFAULT_MODEL
+        if self.provider == self.Provider.DEEPSEEK:
+            return self.deepseek_model.strip() or self.DEEPSEEK_DEFAULT_MODEL
+        return self.model.strip()
+
+    @property
+    def effective_api_key(self) -> str:
+        if self.provider == self.Provider.GROQ:
+            return self.groq_api_key
+        if self.provider == self.Provider.GEMINI:
+            return self.gemini_api_key
+        if self.provider == self.Provider.DEEPSEEK:
+            return self.deepseek_api_key
+        return self.api_key
 
     def clean(self) -> None:
         parsed = urlsplit(self.api_url)
