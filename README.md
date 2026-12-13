@@ -126,9 +126,16 @@ staff, `/admin/`, static files, health checks and the login page through.
 ## Quick start (local)
 
 Requirements: Python 3.13+, Node 20+ (only for the Worker).
+The `backend/` and `frontend/` directories are separate Git repositories. Open
+two terminals at the workspace root, then use `Set-Location backend` in one and
+`Set-Location frontend` in the other. Run `git push -u origin main` from each
+repository when you're ready to publish.
 
 ```powershell
-# 1. Virtualenv + dependencies (already created as .venv in this repo)
+# From the workspace root, in the backend terminal:
+Set-Location backend
+
+# 1. Virtualenv + dependencies
 python3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -152,13 +159,14 @@ Open <http://127.0.0.1:8000>. Emails (password resets) print to the console.
 ### Optional: edge in front of Django
 
 ```powershell
-cd frontend\worker
+Set-Location frontend
 npm install
 npm run dev          # http://localhost:8787 -> proxies to 127.0.0.1:8000
 ```
 
 `npm run sync:static` copies `staticfiles/` (preferred) or `static/` into
-`frontend/worker/public/static/`, which is what the edge serves.
+`frontend/public/static/`, which is what the edge serves. The script reads those
+folders from the sibling `backend/` directory.
 
 ---
 
@@ -265,7 +273,7 @@ python manage.py createsuperuser --settings=config.settings.prod
 ### 3. Cloudflare Worker
 
 ```powershell
-cd frontend\worker
+Set-Location frontend
 npm install
 npm run sync:static                     # copy staticfiles/ into public/static
 npm run deploy
@@ -303,16 +311,18 @@ build time and runs Gunicorn with a `/healthz` health check.
 ## Project layout
 
 ```
-config/                 settings (base/dev/prod/test), urls, wsgi, asgi
-apps/core/              SiteSettings, storage, middleware, context, admin, pages
-apps/accounts/          custom User, forms, throttling, views, admin, tests
-apps/cvs/               CV + section models, section registry, CRUD views, services, tests
-templates/              base, partials, accounts, cvs, core, admin, error pages
-static/                 CSS/JS/SVG + vendored Bootstrap and HTMX
-frontend/worker/        Cloudflare Worker + static sync script
-api/index.py            Vercel WSGI entrypoint
-Dockerfile              Gunicorn + WeasyPrint image
-docker-compose.yml      Django + Postgres + Redis
+backend/                Django backend repository
+  config/               settings (base/dev/prod/test), urls, wsgi, asgi
+  apps/                 accounts, core and CV builder
+  templates/            pages, forms and partials
+  static/               CSS/JS/SVG + vendored Bootstrap and HTMX
+  api/index.py           Vercel WSGI entrypoint
+frontend/               Cloudflare Worker repository + static bundle
+  src/                  Worker proxy
+  public/static/        bundled assets served at /static/
+  scripts/              static asset sync
+Dockerfile              Gunicorn + WeasyPrint image (inside backend/)
+docker-compose.yml      Django + Postgres + Redis (inside backend/)
 ```
 
 ---

@@ -5,9 +5,6 @@ media/
 staticfiles/
 db.sqlite3
 db.sqlite3-journal
-frontend/worker/node_modules/
-frontend/worker/public/static/
-frontend/worker/.wrangler/
 **/__pycache__/
 **/*.pyc
 *.log
