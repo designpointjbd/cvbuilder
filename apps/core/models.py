@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -180,3 +182,148 @@ class SiteSettings(models.Model):
             ("GitHub", self.social_github),
         ]
         return [{"label": label, "url": url} for label, url in candidates if url]
+
+
+class SitePage(models.Model):
+    class Slug(models.TextChoices):
+        HOME = "home", "Home"
+        ABOUT = "about", "About"
+        TERMS = "terms", "Terms of Service"
+        PRIVACY = "privacy", "Privacy Policy"
+
+    slug = models.CharField(max_length=20, choices=Slug.choices, unique=True)
+    title = models.CharField(max_length=100)
+    eyebrow = models.CharField(max_length=80, blank=True)
+    heading = models.CharField(max_length=180)
+    intro = models.TextField(blank=True)
+    feature_heading = models.CharField(max_length=160, blank=True)
+    feature_intro = models.CharField(max_length=240, blank=True)
+    steps_heading = models.CharField(max_length=160, blank=True)
+    steps_intro = models.CharField(max_length=240, blank=True)
+    cta_heading = models.CharField(max_length=160, blank=True)
+    cta_intro = models.CharField(max_length=240, blank=True)
+    seo_description = models.CharField(max_length=300, blank=True)
+    is_published = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("slug",)
+        verbose_name = "website page"
+        verbose_name_plural = "website pages"
+
+    def __str__(self) -> str:
+        return self.get_slug_display()
+
+
+class AISettings(models.Model):
+    """Superuser-managed OpenAI-compatible API settings."""
+
+    SINGLETON_PK = 1
+
+    enabled = models.BooleanField(
+        default=False,
+        help_text="Enable AI tools for users who choose AI mode.",
+    )
+    api_url = models.URLField(
+        max_length=500,
+        default="https://api.openai.com/v1/chat/completions",
+        help_text="OpenAI-compatible chat-completions endpoint. External endpoints must use HTTPS.",
+    )
+    model = models.CharField(max_length=120, blank=True)
+    api_key = models.CharField(max_length=500, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "AI configuration"
+        verbose_name_plural = "AI configuration"
+
+    def __str__(self) -> str:
+        return "AI configuration"
+
+    @classmethod
+    def load(cls) -> AISettings:
+        obj, _ = cls.objects.get_or_create(pk=cls.SINGLETON_PK)
+        return obj
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.enabled and self.api_url and self.model.strip() and self.api_key)
+
+    def clean(self) -> None:
+        parsed = urlsplit(self.api_url)
+        if parsed.scheme != "https" and parsed.hostname not in {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        }:
+            raise ValidationError(
+                {"api_url": "Use HTTPS for external AI providers."}
+            )
+
+    def save(self, *args, **kwargs):
+        self.pk = self.SINGLETON_PK
+        super().save(*args, **kwargs)
+
+
+class SitePageBlock(models.Model):
+    class Type(models.TextChoices):
+        CONTENT = "content", "Content section"
+        FEATURE = "feature", "Homepage feature"
+        STEP = "step", "Homepage step"
+        CALLOUT = "callout", "Homepage callout"
+
+    page = models.ForeignKey(SitePage, on_delete=models.CASCADE, related_name="blocks")
+    block_type = models.CharField(max_length=12, choices=Type.choices, default=Type.CONTENT)
+    icon = models.CharField(max_length=16, blank=True)
+    heading = models.CharField(max_length=160)
+    body = models.TextField(
+        blank=True,
+        help_text="Plain text only. Line breaks are preserved and HTML is escaped.",
+    )
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("sort_order", "pk")
+        verbose_name = "page content block"
+        verbose_name_plural = "page content blocks"
+
+    def __str__(self) -> str:
+        return self.heading
+
+
+class UserActivity(models.Model):
+    class Event(models.TextChoices):
+        SIGNUP = "signup", "Account created"
+        LOGIN = "login", "Signed in"
+        CV_CREATED = "cv_created", "CV created"
+        CV_UPDATED = "cv_updated", "CV updated"
+        CV_DELETED = "cv_deleted", "CV deleted"
+        CV_DUPLICATED = "cv_duplicated", "CV duplicated"
+        CV_EXPORTED = "cv_exported", "CV exported"
+        SECTION_ADDED = "section_added", "CV section added"
+        SECTION_UPDATED = "section_updated", "CV section updated"
+        SECTION_DELETED = "section_deleted", "CV section deleted"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="activity_events",
+    )
+    cv = models.ForeignKey(
+        "cvs.CV",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="activity_events",
+    )
+    event = models.CharField(max_length=20, choices=Event.choices)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        verbose_name = "user activity"
+        verbose_name_plural = "user activity"
+
+    def __str__(self) -> str:
+        return f"{self.get_event_display()} · {self.user}"

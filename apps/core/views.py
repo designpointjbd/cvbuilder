@@ -3,23 +3,66 @@ from __future__ import annotations
 from django.core.cache import cache
 from django.db import connection
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
+
+from .models import SitePage, SitePageBlock
+
+
+def _published_page(slug: str) -> SitePage:
+    return get_object_or_404(
+        SitePage.objects.prefetch_related("blocks"),
+        slug=slug,
+        is_published=True,
+    )
+
+
+def _published_blocks(
+    page: SitePage, block_type: str | None = None
+) -> list[SitePageBlock]:
+    blocks = [block for block in page.blocks.all() if block.is_published]
+    if block_type is not None:
+        blocks = [block for block in blocks if block.block_type == block_type]
+    return blocks
 
 
 def home(request):
-    return render(request, "core/home.html")
+    page = _published_page(SitePage.Slug.HOME)
+    return render(
+        request,
+        "core/home.html",
+        {
+            "page": page,
+            "features": _published_blocks(page, SitePageBlock.Type.FEATURE),
+            "steps": _published_blocks(page, SitePageBlock.Type.STEP),
+        },
+    )
 
 
 def about(request):
-    return render(request, "core/about.html")
+    page = _published_page(SitePage.Slug.ABOUT)
+    return render(
+        request,
+        "core/about.html",
+        {"page": page, "blocks": _published_blocks(page, SitePageBlock.Type.CONTENT)},
+    )
 
 
 def terms(request):
-    return render(request, "core/terms.html")
+    page = _published_page(SitePage.Slug.TERMS)
+    return render(
+        request,
+        "core/terms.html",
+        {"page": page, "blocks": _published_blocks(page, SitePageBlock.Type.CONTENT)},
+    )
 
 
 def privacy(request):
-    return render(request, "core/privacy.html")
+    page = _published_page(SitePage.Slug.PRIVACY)
+    return render(
+        request,
+        "core/privacy.html",
+        {"page": page, "blocks": _published_blocks(page, SitePageBlock.Type.CONTENT)},
+    )
 
 
 def maintenance(request):

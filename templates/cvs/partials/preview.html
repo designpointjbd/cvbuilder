@@ -1,4 +1,7 @@
-<div class="ep-cv-preview ep-cv-preview-{{ cv.template }}" data-preview-card id="cv-preview"
+{% load cv_presentation %}
+<div class="ep-cv-preview ep-cv-preview-{{ preview_template|default:cv.template }} ep-cv-font-{{ cv.font_family }}"
+     style="--cv-primary: {{ cv.primary_color }}; --cv-accent: {{ cv.accent_color }};"
+     data-preview-card id="cv-preview"
      data-preview-url="{% url 'cvs:preview' cv.pk %}">
   <div class="ep-cv-preview-head">
     <span class="ep-cv-preview-avatar" aria-hidden="true">
@@ -13,7 +16,11 @@
     <div class="min-w-0">
       <div class="ep-cv-preview-name" data-preview-name>{{ cv.display_name }}</div>
       <div class="ep-cv-preview-role" data-preview-role>
-        {{ cv.target_role|default:"Your target role" }}
+        {% if cv.target_role %}
+          {{ cv.target_role }}
+        {% else %}
+          {{ cv.language|cv_label:"target_role_placeholder" }}
+        {% endif %}
       </div>
     </div>
     <span class="ep-cv-preview-lang ms-auto">{{ cv.language|upper }}</span>
@@ -27,12 +34,12 @@
 
   <div class="ep-cv-preview-body">
     <div class="ep-cv-preview-section">
-      <div class="ep-cv-preview-label">Profile</div>
+      <div class="ep-cv-preview-label">{{ cv.language|cv_label:"profile" }}</div>
       <p class="ep-cv-preview-summary" data-preview-summary>{{ cv.summary|default:"Your professional summary will appear here — two to four lines about your experience, strengths and what you want next." }}</p>
     </div>
 
     <div class="ep-cv-preview-section">
-      <div class="ep-cv-preview-label">Work experience</div>
+      <div class="ep-cv-preview-label">{{ cv.language|cv_label:"experience" }}</div>
       {% with items=cv.experiences.all %}
         {% if items %}
           {% for item in items|slice:":2" %}
@@ -40,7 +47,7 @@
               <span class="ep-cv-preview-dot" aria-hidden="true"></span>
               <div class="flex-grow-1 min-w-0">
                 <div class="ep-cv-preview-item-title">{{ item.designation }}</div>
-                <div class="ep-cv-preview-item-meta">{{ item.company }}{% if item.date_range %} · {{ item.date_range }}{% endif %}</div>
+                <div class="ep-cv-preview-item-meta">{{ item.company }}{% if item.date_range %} · {{ item|cv_date_range:cv.language }}{% endif %}</div>
               </div>
             </div>
           {% endfor %}
@@ -54,7 +61,7 @@
     </div>
 
     <div class="ep-cv-preview-section">
-      <div class="ep-cv-preview-label">Education</div>
+      <div class="ep-cv-preview-label">{{ cv.language|cv_label:"education" }}</div>
       {% with items=cv.education.all %}
         {% if items %}
           {% for item in items|slice:":2" %}
@@ -62,7 +69,7 @@
               <span class="ep-cv-preview-dot" aria-hidden="true"></span>
               <div class="flex-grow-1 min-w-0">
                 <div class="ep-cv-preview-item-title">{{ item.degree }}</div>
-                <div class="ep-cv-preview-item-meta">{{ item.institution }}{% if item.date_range %} · {{ item.date_range }}{% endif %}</div>
+                <div class="ep-cv-preview-item-meta">{{ item.institution }}{% if item.date_range %} · {{ item|cv_date_range:cv.language }}{% endif %}</div>
               </div>
             </div>
           {% endfor %}
@@ -73,7 +80,7 @@
     </div>
 
     <div class="ep-cv-preview-section">
-      <div class="ep-cv-preview-label">Skills</div>
+      <div class="ep-cv-preview-label">{{ cv.language|cv_label:"skills" }}</div>
       {% with items=cv.skills.all %}
         {% if items %}
           <div class="ep-cv-preview-chips ep-cv-preview-chips-text">
@@ -86,7 +93,7 @@
     </div>
 
     <div class="ep-cv-preview-section">
-      <div class="ep-cv-preview-label">Languages</div>
+      <div class="ep-cv-preview-label">{{ cv.language|cv_label:"languages" }}</div>
       {% with items=cv.cv_languages.all %}
         {% if items %}
           <div class="ep-cv-preview-chips ep-cv-preview-chips-text">
@@ -107,7 +114,7 @@
               <span class="ep-cv-preview-dot" aria-hidden="true"></span>
               <div class="flex-grow-1 min-w-0">
                 <div class="ep-cv-preview-item-title">{{ item.title }}</div>
-                {% if item.date_range %}<div class="ep-cv-preview-item-meta">{{ item.date_range }}</div>{% endif %}
+                {% if item.date_range %}<div class="ep-cv-preview-item-meta">{{ item|cv_date_range:cv.language }}</div>{% endif %}
               </div>
             </div>
           {% endfor %}
@@ -117,7 +124,7 @@
   </div>
 
   <div class="ep-cv-preview-footer">
-    <span data-preview-template>{{ cv.get_template_display }}</span>
+    <span data-preview-template>{{ preview_template_name|default:cv.template_name }}</span>
     <span>{{ brand.site_name|default:"Europass CV Builder" }}</span>
   </div>
 </div>

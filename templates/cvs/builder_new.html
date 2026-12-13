@@ -53,7 +53,9 @@
                   <span class="ep-builder-step-num">{{ forloop.counter|add:"1" }}</span>
                   <span class="min-w-0">
                     <span class="ep-builder-step-label">{{ step.label }}</span>
-                    <span class="ep-builder-step-hint">{{ step.hint }}</span>
+                    <span class="ep-builder-step-hint">
+                      {% if step.slug == "summary" %}Professional summary · {% endif %}{{ step.hint }}
+                    </span>
                   </span>
                 </div>
               {% endfor %}

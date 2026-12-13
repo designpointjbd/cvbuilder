@@ -1,33 +1,24 @@
 {% extends "base.html" %}
 
-{% block title %}Privacy Policy · {{ brand.site_name }}{% endblock %}
+{% block title %}{{ page.title }} · {{ brand.site_name }}{% endblock %}
+{% block meta_description %}{{ page.seo_description|default:brand.meta_description }}{% endblock %}
 
 {% block content %}
 <section class="py-5">
   <div class="container ep-max-70">
-    <span class="ep-pill">Legal</span>
-    <h1 class="display-6 fw-bold mt-3 mb-2">Privacy Policy</h1>
-    <p class="text-secondary small mb-4">Last updated: {% now "F j, Y" %}</p>
-
-    <h2 class="h5 fw-bold mt-4">What we collect</h2>
-    <p class="text-secondary">Account details (name, email, password hash), the profile information you choose to add and the CV content you create.</p>
-
-    <h2 class="h5 fw-bold mt-4">Why we collect it</h2>
-    <p class="text-secondary">To authenticate you, to let you create and export your CV, and to send transactional emails such as password resets.</p>
-
-    <h2 class="h5 fw-bold mt-4">Where it is stored</h2>
-    <p class="text-secondary">Account data is stored in a managed PostgreSQL database. Images are stored with our media provider. Sessions and short-lived caches use Redis. Access is restricted to the systems that need it.</p>
-
-    <h2 class="h5 fw-bold mt-4">Your rights</h2>
-    <p class="text-secondary">You can update your profile at any time, request an export of your data or ask for your account to be deleted.</p>
-
-    <h2 class="h5 fw-bold mt-4">Cookies</h2>
-    <p class="text-secondary">We use only essential cookies: a session cookie for login and a CSRF token for form security. No advertising cookies.</p>
-
-    <h2 class="h5 fw-bold mt-4">Contact</h2>
-    <p class="text-secondary mb-0">
-      {% if brand.contact_email %}Privacy questions? Email <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.{% endif %}
-    </p>
+    <span class="ep-pill">{{ page.eyebrow }}</span>
+    <h1 class="display-6 fw-bold mt-3 mb-2">{{ page.heading }}</h1>
+    <p class="text-secondary small mb-4">Last updated: {{ page.updated_at|date:"F j, Y" }}</p>
+    {% if page.intro %}<p class="lead text-secondary mb-4">{{ page.intro }}</p>{% endif %}
+    {% for block in blocks %}
+      <h2 class="h5 fw-bold mt-4">{{ block.heading }}</h2>
+      {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
+      {% if block.heading|lower == "contact" and brand.contact_email %}
+        <p class="text-secondary mb-0">
+          Privacy questions? Email <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.
+        </p>
+      {% endif %}
+    {% endfor %}
   </div>
 </section>
 {% endblock %}

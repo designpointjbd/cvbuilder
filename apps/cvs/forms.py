@@ -4,6 +4,7 @@ from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
+from apps.billing.entitlements import has_premium_access
 from apps.core.forms import BootstrapMixin
 
 from .models import (
@@ -11,6 +12,7 @@ from .models import (
     Certification,
     CV,
     CVLanguage,
+    CVTemplate,
     Education,
     Project,
     Reference,
@@ -21,7 +23,47 @@ from .models import (
 DATE_WIDGET = forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})
 
 
+def set_template_choices(form: forms.ModelForm, user=None) -> None:
+    templates = list(CVTemplate.objects.all())
+    has_premium = has_premium_access(user)
+    available = [
+        template
+        for template in templates
+        if template.is_active and (has_premium or not template.is_premium)
+    ]
+    current_template = form.instance.template if form.instance.pk else None
+    if current_template and not any(
+        template.slug == current_template for template in available
+    ):
+        current = next(
+            (template for template in templates if template.slug == current_template),
+            None,
+        )
+        if current:
+            available.append(current)
+    form.fields["template"].choices = [
+        (
+            template.slug,
+            (
+                f"{template.name} (Premium access required)"
+                if template.is_premium and not has_premium
+                else template.name
+            ),
+        )
+        for template in available
+    ]
+    if not has_premium and any(template.is_active and template.is_premium for template in templates):
+        form.fields["template"].help_text = (
+            "Premium layouts and AI tools require an active subscription. "
+            "Free layouts, editing and PDF downloads remain available."
+        )
+
+
 class CVBaseForm(BootstrapMixin):
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user or getattr(self.instance, "owner", None)
+
     def clean_title(self) -> str:
         return (self.cleaned_data.get("title") or "").strip() or "Untitled CV"
 
@@ -30,6 +72,17 @@ class CVBaseForm(BootstrapMixin):
 
     def clean_summary(self) -> str:
         return (self.cleaned_data.get("summary") or "").strip()
+
+    def clean_template(self) -> str:
+        template = self.cleaned_data["template"]
+        template_row = CVTemplate.objects.filter(pk=template).first()
+        if template_row and template_row.is_premium and not has_premium_access(self.user):
+            current_template = self.instance.template if self.instance.pk else None
+            if template != current_template:
+                raise ValidationError(
+                    "An active Premium subscription is required to select this layout."
+                )
+        return template
 
 
 class CVCreateForm(CVBaseForm, forms.ModelForm):
@@ -57,6 +110,7 @@ class CVCreateForm(CVBaseForm, forms.ModelForm):
         self.fields["title"].help_text = (
             "Only you see this name — pick something you recognise."
         )
+        set_template_choices(self, self.user)
 
 
 class CVForm(CVBaseForm, forms.ModelForm):
@@ -64,7 +118,16 @@ class CVForm(CVBaseForm, forms.ModelForm):
 
     class Meta:
         model = CV
-        fields = ("title", "target_role", "language", "template", "summary")
+        fields = (
+            "title",
+            "target_role",
+            "language",
+            "template",
+            "primary_color",
+            "accent_color",
+            "font_family",
+            "summary",
+        )
         widgets = {
             "title": forms.TextInput(attrs={"autocomplete": "off"}),
             "target_role": forms.TextInput(
@@ -87,11 +150,14 @@ class CVForm(CVBaseForm, forms.ModelForm):
                     "data-preview-counter": "summary",
                 }
             ),
+            "primary_color": forms.ColorInput(attrs={"class": "form-control-color"}),
+            "accent_color": forms.ColorInput(attrs={"class": "form-control-color"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["summary"].widget.attrs.setdefault("maxlength", 1500)
+        set_template_choices(self, self.user)
 
 
 class CVSettingsForm(CVBaseForm, forms.ModelForm):
@@ -99,7 +165,15 @@ class CVSettingsForm(CVBaseForm, forms.ModelForm):
 
     class Meta:
         model = CV
-        fields = ("title", "target_role", "template", "language")
+        fields = (
+            "title",
+            "target_role",
+            "template",
+            "language",
+            "primary_color",
+            "accent_color",
+            "font_family",
+        )
         widgets = {
             "title": forms.TextInput(attrs={"autocomplete": "off"}),
             "target_role": forms.TextInput(
@@ -109,6 +183,8 @@ class CVSettingsForm(CVBaseForm, forms.ModelForm):
                     "data-preview": "role",
                 }
             ),
+            "primary_color": forms.ColorInput(attrs={"class": "form-control-color"}),
+            "accent_color": forms.ColorInput(attrs={"class": "form-control-color"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -118,6 +194,7 @@ class CVSettingsForm(CVBaseForm, forms.ModelForm):
         self.fields["title"].help_text = (
             "Only you see this name — pick something you recognise."
         )
+        set_template_choices(self, self.user)
 
 
 class CVSummaryForm(CVBaseForm, forms.ModelForm):

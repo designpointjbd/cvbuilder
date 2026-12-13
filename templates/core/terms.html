@@ -1,33 +1,24 @@
 {% extends "base.html" %}
 
-{% block title %}Terms of Service · {{ brand.site_name }}{% endblock %}
+{% block title %}{{ page.title }} · {{ brand.site_name }}{% endblock %}
+{% block meta_description %}{{ page.seo_description|default:brand.meta_description }}{% endblock %}
 
 {% block content %}
 <section class="py-5">
   <div class="container ep-max-70">
-    <span class="ep-pill">Legal</span>
-    <h1 class="display-6 fw-bold mt-3 mb-2">Terms of Service</h1>
-    <p class="text-secondary small mb-4">Last updated: {% now "F j, Y" %}</p>
-
-    <h2 class="h5 fw-bold mt-4">1. The service</h2>
-    <p class="text-secondary">{{ brand.site_name }} provides a free online CV builder. By creating an account you agree to these terms.</p>
-
-    <h2 class="h5 fw-bold mt-4">2. Your account</h2>
-    <p class="text-secondary">You are responsible for keeping your login details secure and for the accuracy of the information you enter. One account per person.</p>
-
-    <h2 class="h5 fw-bold mt-4">3. Acceptable use</h2>
-    <p class="text-secondary">Do not use the service to create misleading CVs, to impersonate someone else or to abuse the platform, its infrastructure or other users.</p>
-
-    <h2 class="h5 fw-bold mt-4">4. Your content</h2>
-    <p class="text-secondary">You keep all rights to the content you add. You grant us only the technical permission needed to store and render it so the service can work.</p>
-
-    <h2 class="h5 fw-bold mt-4">5. Availability and changes</h2>
-    <p class="text-secondary">The service is provided as-is. Features may change, and we may suspend access for maintenance or abuse prevention.</p>
-
-    <h2 class="h5 fw-bold mt-4">6. Contact</h2>
-    <p class="text-secondary mb-0">
-      {% if brand.contact_email %}Questions about these terms? Write to <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.{% endif %}
-    </p>
+    <span class="ep-pill">{{ page.eyebrow }}</span>
+    <h1 class="display-6 fw-bold mt-3 mb-2">{{ page.heading }}</h1>
+    <p class="text-secondary small mb-4">Last updated: {{ page.updated_at|date:"F j, Y" }}</p>
+    {% if page.intro %}<p class="lead text-secondary mb-4">{{ page.intro }}</p>{% endif %}
+    {% for block in blocks %}
+      <h2 class="h5 fw-bold mt-4">{{ block.heading }}</h2>
+      {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
+      {% if block.heading|lower == "6. contact" and brand.contact_email %}
+        <p class="text-secondary mb-0">
+          Questions about these terms? Write to <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.
+        </p>
+      {% endif %}
+    {% endfor %}
   </div>
 </section>
 {% endblock %}

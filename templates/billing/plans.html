@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Plans — {{ brand.site_name }}{% endblock %}
+{% block meta_description %}Compare free CV builder access with Premium templates and AI tools.{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+  <div class="mx-auto text-center mb-5" style="max-width: 720px">
+    <p class="ep-eyebrow">Plans</p>
+    <h1 class="display-6 fw-bold">Free to build. Premium when you need more.</h1>
+    <p class="lead text-secondary mb-0">
+      CV editing and PDF downloads stay free. Premium unlocks Executive, Creative and Portfolio templates, plus AI assistance.
+    </p>
+    <p class="small text-secondary mt-2 mb-0">
+      Paid plans renew automatically until canceled. You can manage or cancel a subscription through Stripe.
+    </p>
+  </div>
+
+  {% if subscription %}
+    <div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        {% if premium_access %}
+          <strong>Premium is active.</strong>
+        {% else %}
+          <strong>Subscription status: {{ subscription.get_status_display }}.</strong>
+        {% endif %}
+        {% if subscription.plan %}{{ subscription.plan.name }}{% endif %}
+        {% if subscription.current_period_end %} · renews or ends {{ subscription.current_period_end|date:"N j, Y" }}{% endif %}
+        {% if subscription.cancel_at_period_end %}<span> · cancellation scheduled</span>{% endif %}
+      </div>
+      {% if subscription.stripe_customer_id %}
+        <form method="post" action="{% url 'billing:portal' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-success btn-sm" type="submit">Manage subscription</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="row g-4 justify-content-center">
+    <div class="col-md-6 col-lg-4">
+      <article class="ep-plan-card h-100">
+        <p class="ep-eyebrow">Included</p>
+        <h2 class="h3 fw-bold">Free</h2>
+        <p class="display-6 fw-bold">€0</p>
+        <ul class="text-secondary">
+          <li>Free CV layouts</li>
+          <li>Edit and save your CVs</li>
+          <li>Print and download PDFs</li>
+        </ul>
+        {% if user.is_authenticated %}
+          <a class="btn btn-outline-primary w-100" href="{% url 'cvs:list' %}">Continue with Free</a>
+        {% else %}
+          <a class="btn btn-outline-primary w-100" href="{% url 'accounts:signup' %}">Create a free account</a>
+        {% endif %}
+      </article>
+    </div>
+
+    {% for plan in plans %}
+      <div class="col-md-6 col-lg-4">
+        <article class="ep-plan-card ep-plan-card-premium h-100">
+          {% if plan.is_featured %}<span class="badge text-bg-primary mb-3">Popular</span>{% endif %}
+          <p class="ep-eyebrow">Premium</p>
+          <h2 class="h3 fw-bold">{{ plan.name }}</h2>
+          <p class="display-6 fw-bold">{{ plan.display_price }}<span class="fs-6 fw-normal text-secondary"> / {{ plan.get_interval_display|lower }}</span></p>
+          {% if plan.description %}<p class="text-secondary">{{ plan.description }}</p>{% endif %}
+          <ul class="text-secondary">
+            <li>Executive, Creative and Portfolio layouts</li>
+            <li>
+              AI summaries, suggestions, cover letters and ATS checks
+              {% if not ai_configured %}<span class="small">(when configured by the site administrator)</span>{% endif %}
+            </li>
+            <li>Editing and PDF downloads remain included</li>
+          </ul>
+          {% if premium_access %}
+            <button class="btn btn-primary w-100" type="button" disabled>Premium active</button>
+          {% elif user.is_authenticated and stripe_configured %}
+            <form method="post" action="{% url 'billing:checkout' plan.slug %}">
+              {% csrf_token %}
+              <button class="btn ep-btn-primary w-100" type="submit">Subscribe with Stripe</button>
+            </form>
+          {% elif not stripe_configured %}
+            <button class="btn btn-outline-secondary w-100" type="button" disabled>Checkout not configured</button>
+          {% else %}
+            <a class="btn ep-btn-primary w-100" href="{% url 'accounts:login' %}?next={% url 'billing:plans' %}">Log in to subscribe</a>
+          {% endif %}
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-md-6 col-lg-4">
+        <article class="ep-plan-card h-100">
+          <p class="ep-eyebrow">Coming soon</p>
+          <h2 class="h3 fw-bold">Premium</h2>
+          <p class="text-secondary mb-0">
+            Monthly and annual plans will appear here once prices and Stripe credentials are configured by the site administrator.
+          </p>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="mx-auto mt-5" style="max-width: 850px">
+    <h2 class="h4 fw-bold text-center mb-3">Premium layouts</h2>
+    <div class="row g-3">
+      {% for template in premium_templates %}
+        <div class="col-sm-4">
+          <div class="border rounded-3 p-3 h-100">
+            <span class="badge text-bg-warning mb-2">Premium</span>
+            <h3 class="h6 fw-bold">{{ template.name }}</h3>
+            <p class="small text-secondary mb-0">{{ template.description }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

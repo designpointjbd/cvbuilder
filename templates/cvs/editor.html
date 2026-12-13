@@ -28,6 +28,8 @@
         </p>
       </div>
       <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="{% url 'cvs:print' cv.pk %}"
+           target="_blank" rel="noopener">Download PDF</a>
         <button type="submit" form="cv-form" class="btn ep-btn-primary px-4">
           Save changes
           <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
@@ -39,6 +41,12 @@
         <a class="btn btn-outline-danger" href="{% url 'cvs:delete' cv.pk %}">Delete</a>
       </div>
     </div>
+    {% if template_locked %}
+      <div class="alert alert-warning">
+        This CV uses a Premium layout. A free Europass layout is shown for previews and downloads until Premium is active.
+        <a href="{% url 'billing:plans' %}">View plans</a> or choose a free layout below.
+      </div>
+    {% endif %}
 
     <div class="row g-4 align-items-start">
       <div class="col-lg-7">
@@ -59,6 +67,12 @@
               <div class="row">
                 <div class="col-md-6">{% include "partials/field.html" with field=form.template %}</div>
                 <div class="col-md-6">{% include "partials/field.html" with field=form.language %}</div>
+              </div>
+              <h3 class="h6 fw-bold mt-4 mb-3">CV appearance</h3>
+              <div class="row">
+                <div class="col-md-4">{% include "partials/field.html" with field=form.primary_color %}</div>
+                <div class="col-md-4">{% include "partials/field.html" with field=form.accent_color %}</div>
+                <div class="col-md-4">{% include "partials/field.html" with field=form.font_family %}</div>
               </div>
             </div>
           </div>

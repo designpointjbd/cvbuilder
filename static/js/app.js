@@ -249,6 +249,15 @@
       if (!elt || !elt.hasAttribute || !elt.hasAttribute("data-autosave-form")) return;
 
       if (event.detail.successful) {
+        if (elt.hasAttribute("data-section-autosave")) {
+          var result = event.detail.xhr
+            ? event.detail.xhr.getResponseHeader("X-Builder-Autosave")
+            : null;
+          if (result === "saved") setSaveStatus("Saved automatically", "saved");
+          if (result === "invalid") {
+            setSaveStatus("Not saved — check this entry", "error");
+          }
+        }
         // Drop any picked file so a later keystroke does not re-upload the same photo.
         var file = elt.querySelector('input[type="file"]');
         if (file && file.value) file.value = "";
@@ -287,6 +296,23 @@
   function initHtmx() {
     if (!window.htmx) return;
 
+    document.body.addEventListener("click", function (event) {
+      if (!(event.target instanceof Element)) return;
+      var button = event.target.closest("[data-apply-ai-summary]");
+      if (!button) return;
+
+      var result = button.closest("[data-ai-result]");
+      var draft = result && result.querySelector("[data-ai-summary-draft]");
+      var summary = document.getElementById("id_summary");
+      if (!draft || !summary) return;
+
+      summary.value = draft.textContent.trim();
+      summary.dispatchEvent(new Event("input", { bubbles: true }));
+      button.disabled = true;
+      button.textContent = "Draft added";
+      toast("Summary draft added to your editor. Review it before saving.", "success");
+    });
+
     document.body.addEventListener("htmx:responseError", function (event) {
       var status = event.detail.xhr ? event.detail.xhr.status : 0;
       if (status === 429) {
@@ -322,6 +348,27 @@
     initAlerts(root);
     initCvDelete(root);
     initBuilder(root);
+    initCvPrint(root);
+  }
+
+  function initCvPrint(root) {
+    var printPage = root.querySelector("[data-cv-print]");
+    if (!printPage || printPage.dataset.printInitialized === "1") return;
+    printPage.dataset.printInitialized = "1";
+
+    root.querySelectorAll("[data-print-cv]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        window.print();
+      });
+    });
+
+    if (printPage.hasAttribute("data-auto-print")) {
+      var printWhenReady = function () {
+        window.setTimeout(function () { window.print(); }, 250);
+      };
+      if (document.readyState === "complete") printWhenReady();
+      else window.addEventListener("load", printWhenReady, { once: true });
+    }
   }
 
   onReady(function () {

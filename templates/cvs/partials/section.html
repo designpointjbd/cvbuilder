@@ -12,14 +12,14 @@
         </div>
       </div>
       <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:section_add' cv.pk spec.slug %}"
-         hx-get="{% url 'cvs:section_add' cv.pk spec.slug %}"
+         hx-get="{% url 'cvs:section_add' cv.pk spec.slug %}{% if builder_mode %}?builder=1{% endif %}"
          hx-target="#section-{{ spec.slug }}-body" hx-swap="innerHTML">
         {{ spec.add_label }}
       </a>
     </div>
 
     <div id="section-{{ spec.slug }}-body">
-      {% include "cvs/partials/section_body.html" %}
+      {% include "cvs/partials/section_body.html" with builder_mode=builder_mode %}
     </div>
   </div>
 </section>

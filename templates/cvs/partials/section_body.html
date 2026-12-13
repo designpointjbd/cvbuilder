@@ -1,8 +1,14 @@
 {% if form %}
   <form method="post" enctype="multipart/form-data"
         action="{% if editing %}{% url 'cvs:section_edit' cv.pk spec.slug editing.pk %}{% else %}{% url 'cvs:section_add' cv.pk spec.slug %}{% endif %}"
-        {% if not standalone %}
-          hx-post="{% if editing %}{% url 'cvs:section_edit' cv.pk spec.slug editing.pk %}{% else %}{% url 'cvs:section_add' cv.pk spec.slug %}{% endif %}"
+        {% if builder_mode and editing %}
+          hx-post="{% url 'cvs:section_edit' cv.pk spec.slug editing.pk %}?builder=1"
+          hx-trigger="input changed delay:900ms, change delay:700ms, submit"
+          hx-target="#section-{{ spec.slug }}-body" hx-swap="innerHTML"
+          hx-validate="true" hx-sync="this:replace"
+          data-autosave-form data-section-autosave
+        {% elif not standalone %}
+          hx-post="{% if editing %}{% url 'cvs:section_edit' cv.pk spec.slug editing.pk %}{% else %}{% url 'cvs:section_add' cv.pk spec.slug %}{% endif %}{% if builder_mode %}?builder=1{% endif %}"
           hx-target="#section-{{ spec.slug }}" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']"
         {% endif %}
         class="ep-section-form rounded-3 p-3 p-lg-4 mb-4">
@@ -15,11 +21,17 @@
 
     <div class="d-flex flex-wrap gap-2">
       <button type="submit" class="btn ep-btn-primary">
-        {% if editing %}Save changes{% else %}{{ spec.add_label }}{% endif %}
+        {% if editing and builder_mode %}Save now{% elif editing %}Save changes{% else %}{{ spec.add_label }}{% endif %}
         <span class="spinner-border spinner-border-sm ms-2 htmx-indicator" role="status" aria-hidden="true"></span>
       </button>
       {% if standalone %}
         <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}#section-{{ spec.slug }}">Cancel</a>
+      {% elif builder_mode %}
+        <a class="btn btn-outline-secondary" href="{% url 'cvs:section' cv.pk spec.slug %}"
+           hx-get="{% url 'cvs:section' cv.pk spec.slug %}?builder=1"
+           hx-target="#section-{{ spec.slug }}-body" hx-swap="innerHTML">
+          {% if editing %}Done{% else %}Cancel{% endif %}
+        </a>
       {% else %}
         <a class="btn btn-outline-secondary" href="{% url 'cvs:section' cv.pk spec.slug %}"
            hx-get="{% url 'cvs:section' cv.pk spec.slug %}"
@@ -40,12 +52,12 @@
           <a class="btn btn-outline-secondary btn-sm"
              href="{% url 'cvs:section_edit' cv.pk spec.slug item.pk %}"
              {% if not standalone %}
-               hx-get="{% url 'cvs:section_edit' cv.pk spec.slug item.pk %}"
+               hx-get="{% url 'cvs:section_edit' cv.pk spec.slug item.pk %}{% if builder_mode %}?builder=1{% endif %}"
                hx-target="#section-{{ spec.slug }}-body" hx-swap="innerHTML"
              {% endif %}>Edit</a>
           <form method="post" action="{% url 'cvs:section_delete' cv.pk spec.slug item.pk %}"
                 {% if not standalone %}
-                  hx-post="{% url 'cvs:section_delete' cv.pk spec.slug item.pk %}"
+                  hx-post="{% url 'cvs:section_delete' cv.pk spec.slug item.pk %}{% if builder_mode %}?builder=1{% endif %}"
                   hx-target="#section-{{ spec.slug }}" hx-swap="outerHTML"
                   hx-confirm="Delete this entry? This cannot be undone."
                 {% endif %}>

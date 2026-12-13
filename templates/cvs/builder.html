@@ -19,12 +19,14 @@
           <h1 class="h3 fw-bold mb-0">{{ cv.title }}</h1>
         </div>
         <p class="text-secondary small mb-0 mt-1">
-          {{ steps|length }} steps · autosaves as you type · updated
+          {{ steps|length }} steps · fields and saved-entry edits autosave · updated
           {{ cv.updated_at|timesince }} ago ·
           <a href="{% url 'cvs:editor' cv.pk %}">open the full editor</a>
         </p>
       </div>
       <div class="d-flex flex-wrap align-items-center gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:print' cv.pk %}"
+           target="_blank" rel="noopener">Download PDF</a>
         {% include "cvs/partials/save_status.html" %}
         <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:list' %}">Done for now</a>
       </div>
@@ -76,7 +78,25 @@
                     {% include "partials/field.html" with field=settings_form.language %}
                   </div>
                 </div>
+                <h3 class="h6 fw-bold mt-4 mb-3">CV appearance</h3>
+                <div class="row">
+                  <div class="col-md-4">
+                    {% include "partials/field.html" with field=settings_form.primary_color %}
+                  </div>
+                  <div class="col-md-4">
+                    {% include "partials/field.html" with field=settings_form.accent_color %}
+                  </div>
+                  <div class="col-md-4">
+                    {% include "partials/field.html" with field=settings_form.font_family %}
+                  </div>
+                </div>
               </form>
+              {% if template_locked %}
+                <div class="alert alert-warning mt-3 mb-0">
+                  This CV uses a Premium layout. A free Europass preview and export are shown until Premium is active.
+                  <a href="{% url 'billing:plans' %}">View plans</a> or choose a free layout above.
+                </div>
+              {% endif %}
 
               {% include "cvs/partials/builder_panel_nav.html" with prev="" next="personal" %}
             </div>
@@ -99,7 +119,7 @@
                 <div>
                   <h2 class="h5 fw-bold mb-1">Professional summary</h2>
                   <p class="text-secondary small mb-0">
-                    Two to four lines that introduce you. Autosaves as you type.
+                    Two to four lines that introduce you. Your edits autosave.
                   </p>
                 </div>
                 <span class="ep-tag flex-shrink-0">
@@ -118,6 +138,74 @@
                 {% include "partials/field.html" with field=summary_form.summary %}
               </form>
 
+              {% include "cvs/partials/ai_mode_control.html" %}
+
+              {% if ai_access and ai_configured and user.ai_mode and user.ai_data_sharing_consent_at %}
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button class="btn btn-outline-primary btn-sm" type="button"
+                          hx-post="{% url 'cvs:ai_assist' cv.pk %}"
+                          hx-vals='{"task":"summary"}'
+                          hx-target="#ai-assist-result" hx-swap="innerHTML"
+                          hx-disabled-elt="this">
+                    Generate summary draft
+                  </button>
+                  <button class="btn btn-outline-primary btn-sm" type="button"
+                          hx-post="{% url 'cvs:ai_assist' cv.pk %}"
+                          hx-vals='{"task":"suggestions"}'
+                          hx-target="#ai-assist-result" hx-swap="innerHTML"
+                          hx-disabled-elt="this">
+                    Suggest CV improvements
+                  </button>
+                </div>
+                <div class="row g-3 mt-2">
+                  <div class="col-12 col-xl-6">
+                    <div class="border rounded-3 p-3 h-100">
+                      <h3 class="h6 fw-bold">Cover letter generator</h3>
+                      <p class="small text-secondary">
+                        Paste the job description for a tailored draft. It will not be saved to your CV.
+                      </p>
+                      <form>
+                        <label class="form-label small" for="ai-cover-letter-job-description">Job description</label>
+                        <textarea class="form-control form-control-sm mb-2"
+                                  id="ai-cover-letter-job-description" name="job_description"
+                                  rows="5" maxlength="8000" required
+                                  placeholder="Paste the role description here"></textarea>
+                        <button class="btn btn-outline-primary btn-sm" type="button"
+                                hx-post="{% url 'cvs:ai_assist' cv.pk %}"
+                                hx-vals='{"task":"cover_letter"}' hx-include="closest form"
+                                hx-target="#ai-assist-result" hx-swap="innerHTML"
+                                hx-disabled-elt="this">
+                          Generate cover letter
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                  <div class="col-12 col-xl-6">
+                    <div class="border rounded-3 p-3 h-100">
+                      <h3 class="h6 fw-bold">ATS-friendly CV check</h3>
+                      <p class="small text-secondary">
+                        Check content completeness and get practical suggestions; this does not parse your exported PDF. A job description is optional for role-specific feedback.
+                      </p>
+                      <form>
+                        <label class="form-label small" for="ai-ats-job-description">Job description (optional)</label>
+                        <textarea class="form-control form-control-sm mb-2"
+                                  id="ai-ats-job-description" name="job_description"
+                                  rows="5" maxlength="8000"
+                                  placeholder="Paste a job description to check role relevance"></textarea>
+                        <button class="btn btn-outline-primary btn-sm" type="button"
+                                hx-post="{% url 'cvs:ai_assist' cv.pk %}"
+                                hx-vals='{"task":"ats_check"}' hx-include="closest form"
+                                hx-target="#ai-assist-result" hx-swap="innerHTML"
+                                hx-disabled-elt="this">
+                          Check CV for ATS readiness
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+                <div id="ai-assist-result" class="mt-3" role="status" aria-live="polite"></div>
+              {% endif %}
+
               {% include "cvs/partials/builder_panel_nav.html" with prev="personal" next="experience" %}
             </div>
           </div>
@@ -127,7 +215,7 @@
         <div class="ep-builder-panel" data-builder-panel="experience"
              {% if active_step != "experience" %}hidden{% endif %}>
           {% with section=sections_by_slug.experience %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% include "cvs/partials/builder_panel_nav.html" with prev="summary" next="education" %}
         </div>
@@ -136,7 +224,7 @@
         <div class="ep-builder-panel" data-builder-panel="education"
              {% if active_step != "education" %}hidden{% endif %}>
           {% with section=sections_by_slug.education %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% include "cvs/partials/builder_panel_nav.html" with prev="experience" next="skills" %}
         </div>
@@ -145,7 +233,7 @@
         <div class="ep-builder-panel" data-builder-panel="skills"
              {% if active_step != "skills" %}hidden{% endif %}>
           {% with section=sections_by_slug.skills %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% include "cvs/partials/builder_panel_nav.html" with prev="education" next="languages" %}
         </div>
@@ -154,7 +242,7 @@
         <div class="ep-builder-panel" data-builder-panel="languages"
              {% if active_step != "languages" %}hidden{% endif %}>
           {% with section=sections_by_slug.languages %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% include "cvs/partials/builder_panel_nav.html" with prev="skills" next="extras" %}
         </div>
@@ -172,16 +260,16 @@
           </div>
 
           {% with section=sections_by_slug.projects %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% with section=sections_by_slug.certifications %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% with section=sections_by_slug.references %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
           {% with section=sections_by_slug.additional %}
-            {% include "cvs/partials/section.html" with spec=section.spec items=section.items %}
+            {% include "cvs/partials/section.html" with spec=section.spec items=section.items builder_mode=True %}
           {% endwith %}
 
           {% include "cvs/partials/builder_panel_nav.html" with prev="languages" next="" %}
@@ -197,8 +285,8 @@
             <div class="card-body p-4 small text-secondary">
               <h2 class="h6 fw-bold mb-2 text-body">How the live builder works</h2>
               <ul class="mb-0 ps-3">
-                <li class="mb-1">Every step autosaves a moment after you stop typing.</li>
-                <li class="mb-1">Sections save as soon as you add or edit an entry.</li>
+                <li class="mb-1">Basics, personal details, summary, and saved-entry edits autosave after you pause.</li>
+                <li class="mb-1">New section entries save when you add them; existing entries autosave while edited.</li>
                 <li class="mb-0">The preview on this page always shows the saved document.</li>
               </ul>
             </div>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Payment processing — {{ brand.site_name }}{% endblock %}
+{% block content %}
+<section class="container py-5">
+  <div class="mx-auto text-center" style="max-width: 640px">
+    <p class="ep-eyebrow">Checkout complete</p>
+    <h1 class="h2 fw-bold">We're confirming your subscription</h1>
+    <p class="text-secondary">
+      Stripe is securely confirming the payment. Premium access turns on after our verified payment notification arrives; this page does not itself activate access.
+    </p>
+    <a class="btn ep-btn-primary mt-2" href="{% url 'billing:plans' %}">View subscription status</a>
+  </div>
+</section>
+{% endblock %}

@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.cvs",
+    "apps.billing",
 ]
 
 MIDDLEWARE = [
@@ -185,6 +186,8 @@ LOGIN_LOCKOUT_SECONDS = env_int("LOGIN_LOCKOUT_SECONDS", 900)
 # Upper bound per account so a single user cannot flood storage.
 CV_MAX_PER_USER = env_int("CV_MAX_PER_USER", 50)
 CV_PHOTO_MAX_UPLOAD_SIZE = env_int("CV_PHOTO_MAX_UPLOAD_SIZE", 5 * 1024 * 1024)
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET")
 
 # ---------------------------------------------------------------------------
 # Internationalisation

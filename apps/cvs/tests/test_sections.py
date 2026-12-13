@@ -318,6 +318,56 @@ class SectionTests(CVTestMixin, TestCase):
         self.assertTemplateUsed(response, "cvs/partials/section_body.html")
         self.assertContains(response, 'value="Java"')
 
+    def test_builder_edit_form_autosaves_and_refreshes_preview(self):
+        item = Skill.objects.create(cv=self.cv, name="Java")
+        url = reverse("cvs:section_edit", args=[self.cv.pk, "skills", item.pk])
+
+        form_response = self.client.get(
+            url, {"builder": "1"}, **self.htmx_headers()
+        )
+        self.assertContains(form_response, "data-section-autosave")
+
+        response = self.client.post(
+            f"{url}?builder=1",
+            {"name": "Python", "category": "technical", "level": "advanced"},
+            **self.htmx_headers(),
+        )
+
+        item.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(item.name, "Python")
+        self.assertTemplateUsed(response, "cvs/partials/section_body.html")
+        self.assertEqual(response["X-Builder-Autosave"], "saved")
+        self.assertEqual(response["HX-Trigger-After-Settle"], "cv-updated")
+        self.assertContains(response, "data-section-autosave")
+        self.assertContains(response, "Python")
+
+    def test_builder_autosave_keeps_invalid_entry_unsaved(self):
+        item = WorkExperience.objects.create(
+            cv=self.cv,
+            designation="Developer",
+            company="Acme",
+            start_date=date(2020, 1, 1),
+            end_date=date(2022, 1, 1),
+        )
+        url = reverse("cvs:section_edit", args=[self.cv.pk, "experience", item.pk])
+        payload = dict(
+            PAYLOADS["experience"],
+            start_date="2024-01-01",
+            end_date="2023-01-01",
+        )
+
+        response = self.client.post(
+            f"{url}?builder=1", payload, **self.htmx_headers()
+        )
+
+        item.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(item.designation, "Developer")
+        self.assertEqual(item.start_date, date(2020, 1, 1))
+        self.assertEqual(response["X-Builder-Autosave"], "invalid")
+        self.assertTrue(response.context["form"].errors)
+
     # -- delete ------------------------------------------------------------
     def test_delete_removes_entry(self):
         item = Education.objects.create(

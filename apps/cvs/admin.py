@@ -4,6 +4,7 @@ from .models import (
     AdditionalEntry,
     Certification,
     CV,
+    CVTemplate,
     CVLanguage,
     Education,
     Project,
@@ -13,9 +14,24 @@ from .models import (
 )
 
 
+@admin.register(CVTemplate)
+class CVTemplateAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "is_premium", "is_active", "updated_at")
+    list_filter = ("is_premium", "is_active")
+    search_fields = ("name", "description", "slug")
+    readonly_fields = ("slug", "updated_at")
+    fields = ("slug", "name", "description", "is_premium", "is_active", "updated_at")
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+
 @admin.register(CV)
 class CVAdmin(admin.ModelAdmin):
-    list_display = ("title", "owner", "template", "language", "completion", "updated_at")
+    list_display = ("title", "owner", "template_name", "language", "completion", "updated_at")
     list_filter = ("template", "language", "created_at")
     search_fields = ("title", "target_role", "summary", "owner__email", "first_name", "last_name")
     autocomplete_fields = ("owner",)

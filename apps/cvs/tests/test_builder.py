@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from apps.cvs.models import CV, Skill
+from apps.billing.models import Subscription, SubscriptionPlan
+from apps.cvs.forms import CVCreateForm, CVSettingsForm
+from apps.cvs.models import CV, CVTemplate, Skill
+from apps.core.models import UserActivity
 
 from .base import CVTestMixin
 
@@ -118,6 +124,9 @@ class BuilderPageTests(CVTestMixin, TestCase):
             self.assertContains(response, f'data-builder-panel="{slug}"')
         self.assertContains(response, 'id="cv-preview"')
         self.assertContains(response, "builder-save-status")
+        self.assertContains(response, 'id="id_primary_color"')
+        self.assertContains(response, 'id="id_accent_color"')
+        self.assertContains(response, 'id="id_font_family"')
         self.assertContains(response, "Python")
 
     def test_deep_link_activates_step(self):
@@ -141,6 +150,86 @@ class BuilderPageTests(CVTestMixin, TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "% complete")
+
+    def test_preview_uses_selected_language_and_custom_appearance(self):
+        self.cv.language = CV.Language.DE
+        self.cv.primary_color = "#224466"
+        self.cv.accent_color = "#CCAA00"
+        self.cv.font_family = CV.FontFamily.GEORGIA
+        self.cv.save()
+
+        response = self.client.get(reverse("cvs:builder", args=[self.cv.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ep-cv-font-georgia")
+        self.assertContains(response, "--cv-primary: #224466")
+        self.assertContains(response, "--cv-accent: #CCAA00")
+        self.assertContains(response, "Profil")
+        self.assertContains(response, "Fähigkeiten")
+
+    def test_corporate_and_two_column_templates_are_selectable_and_render(self):
+        template_choices = CVCreateForm().fields["template"].choices
+        self.assertIn(("corporate", "Corporate"), template_choices)
+        self.assertIn(("two_column", "Two column"), template_choices)
+
+        for template in ("corporate", "two_column"):
+            with self.subTest(template=template):
+                self.cv.template = template
+                self.cv.save()
+                response = self.client.get(reverse("cvs:builder", args=[self.cv.pk]))
+                self.assertContains(response, f"ep-cv-preview-{template}")
+
+        self.cv.summary = "A concise professional profile."
+        self.cv.save()
+        response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+        self.assertContains(response, "cv-print-sheet cv-print-two_column")
+        self.assertContains(response, "cv-print-section cv-print-profile")
+
+
+class PremiumTemplateBuilderTests(CVTestMixin, TestCase):
+    def setUp(self):
+        self.user = self.create_user()
+        self.client.force_login(self.user)
+        self.cv = self.create_cv(owner=self.user)
+        self.premium_plan = SubscriptionPlan.objects.get(slug="premium-monthly")
+
+    def test_free_user_keeps_free_layouts_and_premium_cv_exports_as_free_layout(self):
+        create_form = CVCreateForm(user=self.user)
+        self.assertIn(("europass", "Europass classic"), create_form.fields["template"].choices)
+        self.assertNotIn(
+            ("executive", "Executive"),
+            create_form.fields["template"].choices,
+        )
+
+        self.cv.template = CV.Template.EXECUTIVE
+        self.cv.save()
+        builder_response = self.client.get(reverse("cvs:builder", args=[self.cv.pk]))
+        self.assertContains(builder_response, "ep-cv-preview-europass")
+        self.assertContains(builder_response, "Premium layout")
+
+        print_response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+        self.assertEqual(print_response.status_code, 200)
+        self.assertContains(print_response, "cv-print-sheet cv-print-europass")
+        self.assertContains(print_response, "free Europass layout")
+
+    def test_active_subscriber_can_select_and_use_premium_layouts(self):
+        Subscription.objects.create(
+            user=self.user,
+            plan=self.premium_plan,
+            status=Subscription.Status.ACTIVE,
+            current_period_end=timezone.now() + timedelta(days=30),
+        )
+        create_form = CVCreateForm(user=self.user)
+        self.assertIn(("executive", "Executive"), create_form.fields["template"].choices)
+        self.assertIn(("creative", "Creative"), create_form.fields["template"].choices)
+        self.assertIn(("portfolio", "Portfolio"), create_form.fields["template"].choices)
+
+        self.cv.template = CV.Template.EXECUTIVE
+        self.cv.save()
+        builder_response = self.client.get(reverse("cvs:builder", args=[self.cv.pk]))
+        print_response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+        self.assertContains(builder_response, "ep-cv-preview-executive")
+        self.assertContains(print_response, "cv-print-sheet cv-print-executive")
 
 
 class AutosaveTests(CVTestMixin, TestCase):
@@ -166,6 +255,9 @@ class AutosaveTests(CVTestMixin, TestCase):
                 "target_role": "Data Analyst",
                 "template": "minimal",
                 "language": "fr",
+                "primary_color": "#224466",
+                "accent_color": "#CCAA00",
+                "font_family": "georgia",
             }
         )
         self.assertEqual(response.status_code, 200)
@@ -176,7 +268,37 @@ class AutosaveTests(CVTestMixin, TestCase):
         self.assertEqual(self.cv.title, "Analyst — Berlin")
         self.assertEqual(self.cv.template, "minimal")
         self.assertEqual(self.cv.language, "fr")
+        self.assertEqual(self.cv.primary_color, "#224466")
+        self.assertEqual(self.cv.accent_color, "#CCAA00")
+        self.assertEqual(self.cv.font_family, "georgia")
         self.assertEqual(self.cv.summary, "Original summary")
+
+    def test_template_choices_follow_admin_availability_and_labels(self):
+        template = CVTemplate.objects.get(pk="modern")
+        template.name = "Studio layout"
+        template.is_active = False
+        template.save()
+
+        create_form = CVCreateForm()
+        self.assertNotIn(("modern", "Studio layout"), create_form.fields["template"].choices)
+
+        self.cv.template = "modern"
+        self.cv.save()
+        edit_form = CVSettingsForm(instance=self.cv)
+        self.assertIn(("modern", "Studio layout"), edit_form.fields["template"].choices)
+        self.assertEqual(self.cv.template_name, "Studio layout")
+
+    def test_repeated_autosave_edits_are_coalesced_in_activity(self):
+        data = {"scope": "summary", "summary": "First change."}
+        self.post(data)
+        self.post({**data, "summary": "Second change."})
+
+        self.assertEqual(
+            UserActivity.objects.filter(
+                user=self.user, cv=self.cv, event=UserActivity.Event.CV_UPDATED
+            ).count(),
+            1,
+        )
 
     def test_settings_scope_reports_errors(self):
         response = self.post({"scope": "settings", "title": "", "template": "bogus"})
@@ -186,6 +308,21 @@ class AutosaveTests(CVTestMixin, TestCase):
         self.cv.refresh_from_db()
         self.assertEqual(self.cv.title, "Draft")
 
+    def test_settings_scope_rejects_invalid_custom_color(self):
+        response = self.post(
+            {
+                "scope": "settings",
+                "title": "Draft",
+                "template": "europass",
+                "primary_color": "red",
+                "accent_color": "#FFCC00",
+                "font_family": "inter",
+            }
+        )
+
+        self.assertContains(response, "Not saved")
+        self.cv.refresh_from_db()
+        self.assertEqual(self.cv.primary_color, "#003399")
     def test_blank_title_saves_as_untitled(self):
         response = self.post({"scope": "settings", "title": "   "})
         self.assertContains(response, "Saved")

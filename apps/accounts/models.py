@@ -52,6 +52,11 @@ class User(AbstractUser):
     )
     avatar = models.ImageField(upload_to="avatars/%Y/%m/", blank=True, null=True)
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    ai_mode = models.BooleanField(
+        default=False,
+        help_text="Whether the user has chosen AI-assisted CV tools.",
+    )
+    ai_data_sharing_consent_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

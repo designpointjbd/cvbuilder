@@ -1,9 +1,142 @@
+from django import forms
 from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import SiteSettings
+from .models import AISettings, SitePage, SitePageBlock, SiteSettings, UserActivity
+
+
+class AISettingsAdminForm(forms.ModelForm):
+    api_key = forms.CharField(
+        required=False,
+        label="API key",
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"autocomplete": "new-password"},
+        ),
+        help_text=(
+            "Leave blank to keep the current key. Enter a new value to replace it. "
+            "The key is stored in the application database; restrict database and backup access."
+        ),
+    )
+    clear_api_key = forms.BooleanField(
+        required=False,
+        label="Clear stored API key",
+    )
+
+    class Meta:
+        model = AISettings
+        fields = ("enabled", "api_url", "model", "api_key")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get("clear_api_key"):
+            cleaned_data["api_key"] = ""
+        elif not cleaned_data.get("api_key"):
+            cleaned_data["api_key"] = self.instance.api_key or ""
+        return cleaned_data
+
+
+class SitePageBlockInline(admin.StackedInline):
+    model = SitePageBlock
+    extra = 0
+    fields = ("block_type", "icon", "heading", "body", "sort_order", "is_published")
+
+
+@admin.register(AISettings)
+class AISettingsAdmin(admin.ModelAdmin):
+    form = AISettingsAdminForm
+    fields = (
+        "enabled",
+        "api_url",
+        "model",
+        "api_key",
+        "clear_api_key",
+        "has_api_key",
+        "updated_at",
+    )
+    readonly_fields = ("has_api_key", "updated_at")
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_view_permission(self, request, obj=None) -> bool:
+        return request.user.is_superuser
+
+    def has_module_permission(self, request) -> bool:
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        obj = AISettings.load()
+        return redirect(reverse("admin:core_aisettings_change", args=[obj.pk]))
+
+    @admin.display(boolean=True, description="API key configured")
+    def has_api_key(self, obj) -> bool:
+        return bool(obj and obj.api_key)
+
+
+@admin.register(SitePage)
+class SitePageAdmin(admin.ModelAdmin):
+    list_display = ("slug", "heading", "is_published", "updated_at")
+    list_filter = ("is_published",)
+    search_fields = ("title", "heading", "intro")
+    readonly_fields = ("slug", "updated_at")
+    inlines = (SitePageBlockInline,)
+    fieldsets = (
+        (None, {"fields": ("slug", "title", "eyebrow", "heading", "intro", "is_published")}),
+        (
+            "Homepage sections",
+            {
+                "fields": (
+                    "feature_heading",
+                    "feature_intro",
+                    "steps_heading",
+                    "steps_intro",
+                    "cta_heading",
+                    "cta_intro",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
+        ("Search appearance", {"fields": ("seo_description", "updated_at")}),
+    )
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+    def save_related(self, request, form, formsets, change) -> None:
+        super().save_related(request, form, formsets, change)
+        form.instance.save(update_fields=("updated_at",))
+
+
+@admin.register(UserActivity)
+class UserActivityAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "event", "cv")
+    list_filter = ("event", "created_at")
+    search_fields = ("user__email", "user__first_name", "user__last_name", "cv__title")
+    readonly_fields = ("user", "cv", "event", "created_at")
+    date_hierarchy = "created_at"
+    list_select_related = ("user", "cv")
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
 
 
 @admin.register(SiteSettings)

@@ -3,19 +3,37 @@
 from __future__ import annotations
 
 from datetime import date
+from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from apps.cvs.models import (
+    AdditionalEntry,
+    Certification,
     CV,
+    CVLanguage,
     Education,
+    Project,
+    Reference,
     Skill,
     WorkExperience,
 )
 from apps.cvs.services import dashboard_context, duplicate_cv
+from apps.cvs.presentation import cv_label, cv_language_name
+from apps.core.models import UserActivity
 
 from .base import CVTestMixin
+
+
+class CVPresentationTests(SimpleTestCase):
+    def test_every_supported_document_language_has_translated_labels(self):
+        for language, _ in CV.Language.choices:
+            with self.subTest(language=language):
+                self.assertTrue(cv_label(language, "curriculum_vitae"))
+                self.assertTrue(cv_label(language, "experience"))
+                self.assertTrue(cv_label(language, "skills"))
+                self.assertTrue(cv_language_name(language))
 
 
 class CVModelTests(TestCase):
@@ -99,6 +117,9 @@ class CVServiceTests(CVTestMixin, TestCase):
             summary="Hello",
             template=CV.Template.MODERN,
             language=CV.Language.DE,
+            primary_color="#224466",
+            accent_color="#CCAA00",
+            font_family=CV.FontFamily.GEORGIA,
             first_name="Ada",
             last_name="Lovelace",
             email="ada@example.com",
@@ -117,6 +138,9 @@ class CVServiceTests(CVTestMixin, TestCase):
         self.assertEqual(first.summary, "Hello")
         self.assertEqual(first.template, CV.Template.MODERN)
         self.assertEqual(first.language, CV.Language.DE)
+        self.assertEqual(first.primary_color, "#224466")
+        self.assertEqual(first.accent_color, "#CCAA00")
+        self.assertEqual(first.font_family, CV.FontFamily.GEORGIA)
         self.assertEqual(first.owner, user)
         self.assertEqual(first.display_name, "Ada Lovelace")
         self.assertEqual(first.address, "Berlin")
@@ -347,6 +371,30 @@ class CVEditorTests(CVTestMixin, TestCase):
         self.assertEqual(self.cv.summary, "Data person.")
         self.assertEqual(self.cv.template, CV.Template.MINIMAL)
         self.assertEqual(self.cv.language, CV.Language.FR)
+        self.assertEqual(self.cv.primary_color, "#003399")
+        self.assertEqual(self.cv.accent_color, "#FFCC00")
+        self.assertEqual(self.cv.font_family, CV.FontFamily.INTER)
+
+    def test_post_updates_custom_appearance(self):
+        response = self.client.post(
+            reverse("cvs:editor", args=[self.cv.pk]),
+            {
+                "title": "Styled",
+                "target_role": "Designer",
+                "summary": "",
+                "template": "modern",
+                "language": "fr",
+                "primary_color": "#123456",
+                "accent_color": "#ABCDEF",
+                "font_family": "verdana",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.cv.refresh_from_db()
+        self.assertEqual(self.cv.primary_color, "#123456")
+        self.assertEqual(self.cv.accent_color, "#ABCDEF")
+        self.assertEqual(self.cv.font_family, CV.FontFamily.VERDANA)
 
     def test_invalid_post_keeps_data(self):
         response = self.client.post(
@@ -480,3 +528,152 @@ class DashboardIntegrationTests(CVTestMixin, TestCase):
 
         self.assertEqual(response.context["cv_total"], 0)
         self.assertContains(response, "No CVs yet")
+
+
+class PrintCVTests(CVTestMixin, TestCase):
+    def setUp(self):
+        self.user = self.create_user(first_name="Ada", last_name="Lovelace")
+        self.cv = self.create_cv(
+            owner=self.user,
+            first_name="Ada",
+            last_name="Lovelace",
+            target_role="Analytical Engineer",
+            summary="Mathematician and computing pioneer.",
+        )
+        self.client.force_login(self.user)
+
+    def test_print_view_renders_complete_cv_content(self):
+        for title in ("First role", "Second role", "Third role"):
+            WorkExperience.objects.create(
+                cv=self.cv,
+                designation=title,
+                company="Analytical Engines",
+                start_date=date(2020, 1, 1),
+                responsibilities="Designed the system.\nPublished the results.",
+            )
+        Education.objects.create(
+            cv=self.cv,
+            degree="Mathematics",
+            institution="University of London",
+            start_date=date(1830, 1, 1),
+            grade="Distinction",
+        )
+        Skill.objects.create(cv=self.cv, name="Analytical reasoning")
+        CVLanguage.objects.create(cv=self.cv, name="English", level="native")
+        Project.objects.create(
+            cv=self.cv, title="Analytical Engine", description="A computing design."
+        )
+        Certification.objects.create(
+            cv=self.cv, name="Mathematics award", issuer="Royal Society"
+        )
+        Reference.objects.create(cv=self.cv, name="Charles Babbage")
+        AdditionalEntry.objects.create(
+            cv=self.cv, title="Published notes", description="Notes on the engine."
+        )
+
+        response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "cvs/print.html")
+        self.assertContains(response, "cv-print-sheet cv-print-europass")
+        for expected in (
+            "Ada Lovelace",
+            "Analytical Engineer",
+            "Third role",
+            "Designed the system.",
+            "Mathematics",
+            "Analytical reasoning",
+            "English",
+            "Analytical Engine",
+            "Mathematics award",
+            "Charles Babbage",
+            "Published notes",
+            "Save as PDF",
+        ):
+            with self.subTest(expected=expected):
+                self.assertContains(response, expected)
+        self.assertTrue(
+            UserActivity.objects.filter(
+                user=self.user,
+                cv=self.cv,
+                event=UserActivity.Event.CV_EXPORTED,
+            ).exists()
+        )
+
+    def test_print_view_uses_document_language_and_custom_appearance(self):
+        self.cv.language = CV.Language.DE
+        self.cv.primary_color = "#224466"
+        self.cv.accent_color = "#CCAA00"
+        self.cv.font_family = CV.FontFamily.GEORGIA
+        self.cv.save()
+        WorkExperience.objects.create(
+            cv=self.cv,
+            designation="Engineer",
+            company="Example GmbH",
+            start_date=date(2020, 1, 1),
+            is_current=True,
+        )
+
+        response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "cv-print-sheet cv-print-europass cv-font-georgia")
+        self.assertContains(response, "--cv-primary: #224466")
+        self.assertContains(response, "--cv-accent: #CCAA00")
+        self.assertContains(response, "Lebenslauf")
+        self.assertContains(response, "Berufserfahrung")
+        self.assertContains(response, "Deutsch")
+        self.assertContains(response, "Heute")
+
+    def test_print_view_is_private_to_cv_owner(self):
+        other_cv = self.create_cv(owner=self.create_user("other@example.com"))
+
+        response = self.client.get(reverse("cvs:print", args=[other_cv.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    @patch("apps.cvs.views._weasyprint_components", return_value=None)
+    def test_pdf_download_reports_unavailable_renderer(self, _renderer):
+        response = self.client.get(reverse("cvs:pdf", args=[self.cv.pk]))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertContains(response, "Use Print / Save as PDF instead.", status_code=503)
+
+    def test_pdf_download_returns_attachment(self):
+        class FakeHTML:
+            def __init__(self, *, string, base_url, media_type, url_fetcher):
+                self.string = string
+                self.base_url = base_url
+                self.media_type = media_type
+                self.url_fetcher = url_fetcher
+
+            def write_pdf(self):
+                return b"%PDF-1.7 test"
+
+        with patch(
+            "apps.cvs.views._weasyprint_components",
+            return_value=(FakeHTML, lambda url: {"url": url}),
+        ):
+            response = self.client.get(reverse("cvs:pdf", args=[self.cv.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertEqual(
+            response["Content-Disposition"], 'attachment; filename="my-cv.pdf"'
+        )
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(response.content, b"%PDF-1.7 test")
+        self.assertTrue(
+            UserActivity.objects.filter(
+                user=self.user,
+                cv=self.cv,
+                event=UserActivity.Event.CV_EXPORTED,
+            ).exists()
+        )
+
+    def test_pdf_download_is_private_to_cv_owner(self):
+        other_cv = self.create_cv(owner=self.create_user("other@example.com"))
+
+        response = self.client.get(reverse("cvs:pdf", args=[other_cv.pk]))
+
+        self.assertEqual(response.status_code, 404)

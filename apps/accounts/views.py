@@ -12,6 +12,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.generic import FormView, UpdateView
 
+from apps.core.activity import record_user_activity
 from apps.core.htmx import htmx_redirect, is_htmx
 from apps.core.models import SiteSettings
 from apps.cvs.services import dashboard_context
@@ -51,6 +52,7 @@ class SignUpView(FormView):
 
     def form_valid(self, form):
         user = form.save()
+        record_user_activity(user, "signup")
         auth_login(self.request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(
             self.request,
@@ -100,6 +102,7 @@ class LoginView(auth_views.LoginView):
         throttle.reset(self.request)
         response = super().form_valid(form)
         user = form.get_user()
+        record_user_activity(user, "login")
         messages.success(self.request, f"Welcome back, {user.first_name or user.email}!")
         if is_htmx(self.request):
             return htmx_redirect(self.get_success_url())

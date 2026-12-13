@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% load cv_presentation %}
+
+{% block title %}{{ cv.display_name }} — CV{% endblock %}
+{% block meta_description %}Print-ready CV for {{ cv.display_name }}.{% endblock %}
+
+{% block content %}
+<section class="cv-print-page py-4 py-lg-5" data-cv-print {% if not pdf_mode %}data-auto-print{% endif %}>
+  <div class="container cv-print-controls mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <p class="small text-secondary mb-0">
+        In the print dialog, choose <strong>Save as PDF</strong> to download your CV.
+      </p>
+      <noscript>
+        <p class="small text-secondary mb-0">Use your browser’s Print command and select Save as PDF.</p>
+      </noscript>
+      <div class="d-flex gap-2">
+        {% if pdf_available %}
+          <a class="btn ep-btn-primary" href="{% url 'cvs:pdf' cv.pk %}">Download PDF</a>
+        {% endif %}
+        <button class="btn ep-btn-primary" type="button" data-print-cv>Print / Save as PDF</button>
+        <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}">Back to editor</a>
+      </div>
+    </div>
+  </div>
+
+  <article class="cv-print-sheet cv-print-{{ preview_template|default:cv.template }} cv-font-{{ cv.font_family }}"
+           style="--cv-primary: {{ cv.primary_color }}; --cv-accent: {{ cv.accent_color }};">
+    {% if template_locked %}
+      <p class="cv-premium-notice">This CV uses a Premium layout. The free Europass layout is shown until your Premium subscription is active.</p>
+    {% endif %}
+    <header class="cv-print-header">
+      <div class="cv-print-heading">
+        <p class="cv-print-kicker">{{ cv.language|cv_label:"curriculum_vitae" }}</p>
+        <h1>{{ cv.display_name }}</h1>
+        {% if cv.target_role %}<p class="cv-print-role">{{ cv.target_role }}</p>{% endif %}
+        <div class="cv-print-contact">
+          {% if cv.contact_email %}<a href="mailto:{{ cv.contact_email }}">{{ cv.contact_email }}</a>{% endif %}
+          {% if cv.contact_phone %}<span>{{ cv.contact_phone }}</span>{% endif %}
+          {% for line in cv.address_lines %}<span>{{ line }}</span>{% endfor %}
+          <span>{{ cv.language|cv_language_name }}</span>
+        </div>
+      </div>
+      {% if cv.photo %}
+        <img class="cv-print-photo" src="{{ cv.photo.url }}" alt="{{ cv.language|cv_label:'photo_of' }} {{ cv.display_name }}">
+      {% elif cv.owner.avatar %}
+        <img class="cv-print-photo" src="{{ cv.owner.avatar.url }}" alt="{{ cv.language|cv_label:'photo_of' }} {{ cv.display_name }}">
+      {% endif %}
+    </header>
+
+    <div class="cv-print-content">
+      {% if cv.summary %}
+        <section class="cv-print-section cv-print-profile">
+          <h2>{{ cv.language|cv_label:"profile" }}</h2>
+          <p class="cv-print-preserve">{{ cv.summary }}</p>
+        </section>
+      {% endif %}
+
+      {% if cv.experiences.all %}
+        <section class="cv-print-section cv-print-work">
+          <h2>{{ cv.language|cv_label:"experience" }}</h2>
+          {% for item in cv.experiences.all %}
+            <article class="cv-print-entry">
+              <div class="cv-print-entry-heading">
+                <div>
+                  <h3>{{ item.designation }}</h3>
+                  <p class="cv-print-subheading">
+                    {{ item.company }}{% if item.location %} · {{ item.location }}{% endif %}
+                  </p>
+                </div>
+                {% if item.date_range %}<p class="cv-print-date">{{ item|cv_date_range:cv.language }}</p>{% endif %}
+              </div>
+              {% if item.responsibility_lines %}
+                <ul>
+                  {% for line in item.responsibility_lines %}<li>{{ line }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if cv.education.all %}
+        <section class="cv-print-section cv-print-education">
+          <h2>{{ cv.language|cv_label:"education" }}</h2>
+          {% for item in cv.education.all %}
+            <article class="cv-print-entry">
+              <div class="cv-print-entry-heading">
+                <div>
+                  <h3>{{ item.degree }}</h3>
+                  <p class="cv-print-subheading">
+                    {{ item.institution }}{% if item.location %} · {{ item.location }}{% endif %}
+                  </p>
+                </div>
+                {% if item.date_range %}<p class="cv-print-date">{{ item|cv_date_range:cv.language }}</p>{% endif %}
+              </div>
+              {% if item.grade %}<p class="cv-print-detail">{{ cv.language|cv_label:"grade" }}: {{ item.grade }}</p>{% endif %}
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if cv.skills.all %}
+        <section class="cv-print-section cv-print-skills">
+          <h2>{{ cv.language|cv_label:"skills" }}</h2>
+          <ul class="cv-print-list cv-print-skills">
+            {% for item in cv.skills.all %}
+              <li><strong>{{ item.name }}</strong> <span>{{ item.get_category_display|cv_translate:cv.language }} · {{ item.get_level_display|cv_translate:cv.language }}</span></li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if cv.cv_languages.all %}
+        <section class="cv-print-section cv-print-languages">
+          <h2>{{ cv.language|cv_label:"languages" }}</h2>
+          <ul class="cv-print-list">
+            {% for item in cv.cv_languages.all %}
+              <li>
+                <strong>{{ item.name }}</strong> — {{ item.get_level_display|cv_translate:cv.language }}
+                {% if item.certificate %}<span class="cv-print-detail"> · {{ item.certificate }}</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if cv.projects.all %}
+        <section class="cv-print-section cv-print-projects">
+          <h2>{{ cv.language|cv_label:"projects" }}</h2>
+          {% for item in cv.projects.all %}
+            <article class="cv-print-entry">
+              <div class="cv-print-entry-heading">
+                <h3>{{ item.title }}</h3>
+                {% if item.date_range %}<p class="cv-print-date">{{ item|cv_date_range:cv.language }}</p>{% endif %}
+              </div>
+              <p class="cv-print-preserve">{{ item.description }}</p>
+              {% if item.url %}<p class="cv-print-detail"><a href="{{ item.url }}">{{ item.url }}</a></p>{% endif %}
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if cv.certifications.all %}
+        <section class="cv-print-section cv-print-certifications">
+          <h2>{{ cv.language|cv_label:"certifications" }}</h2>
+          {% for item in cv.certifications.all %}
+            <article class="cv-print-entry">
+              <div class="cv-print-entry-heading">
+                <div>
+                  <h3>{{ item.name }}</h3>
+                  <p class="cv-print-subheading">{{ item.issuer }}</p>
+                </div>
+                {% if item.issued_label %}<p class="cv-print-date">{{ item.issue_date|cv_month_year:cv.language }}</p>{% endif %}
+              </div>
+              {% if item.url %}<p class="cv-print-detail"><a href="{{ item.url }}">{{ item.url }}</a></p>{% endif %}
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if cv.additional.all %}
+        <section class="cv-print-section cv-print-additional">
+          <h2>{{ cv.language|cv_label:"additional" }}</h2>
+          {% for item in cv.additional.all %}
+            <article class="cv-print-entry">
+              <h3>{{ item.title }} <span class="cv-print-category">{{ item.get_category_display|cv_translate:cv.language }}</span></h3>
+              {% if item.description %}<p class="cv-print-preserve">{{ item.description }}</p>{% endif %}
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if cv.references.all %}
+        <section class="cv-print-section cv-print-references">
+          <h2>{{ cv.language|cv_label:"references" }}</h2>
+          {% for item in cv.references.all %}
+            <article class="cv-print-entry">
+              <h3>{{ item.name }}</h3>
+              {% if item.job_title or item.company %}
+                <p class="cv-print-subheading">{{ item.job_title }}{% if item.job_title and item.company %} · {% endif %}{{ item.company }}</p>
+              {% endif %}
+              <div class="cv-print-contact">
+                {% if item.email %}<a href="mailto:{{ item.email }}">{{ item.email }}</a>{% endif %}
+                {% if item.phone %}<span>{{ item.phone }}</span>{% endif %}
+                {% if item.relationship %}<span>{{ item.relationship }}</span>{% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+    </div>
+  </article>
+</section>
+{% endblock %}

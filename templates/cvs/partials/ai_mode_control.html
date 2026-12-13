@@ -1,0 +1,43 @@
+<div class="border rounded-3 p-3 mt-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <h3 class="h6 fw-bold mb-1">Writing assistance</h3>
+      {% if not ai_access %}
+        <p class="small text-secondary mb-0">AI summaries, suggestions, cover letters and ATS checks require Premium. Manual editing remains free.</p>
+      {% elif user.ai_mode %}
+        {% if ai_configured %}
+          <p class="small text-secondary mb-0">AI mode is on. You choose whether to use each draft.</p>
+        {% else %}
+          <p class="small text-secondary mb-0">AI mode is selected, but the site administrator has not configured AI right now.</p>
+        {% endif %}
+      {% else %}
+        {% if ai_configured %}
+          <p class="small text-secondary mb-0">Manual mode is on. AI tools are optional.</p>
+        {% else %}
+          <p class="small text-secondary mb-0">Manual mode is on. AI tools are not configured by the site administrator.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+    {% if user.ai_mode %}
+      <form method="post" action="{% url 'cvs:ai_mode' cv.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="mode" value="manual">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Switch to manual</button>
+      </form>
+    {% elif ai_access and ai_configured %}
+      <form method="post" action="{% url 'cvs:ai_mode' cv.pk %}" class="d-flex flex-column gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="mode" value="ai">
+        <label class="small d-flex align-items-start gap-2">
+          <input class="form-check-input mt-1" type="checkbox" name="consent" value="on" required>
+          <span>
+            I agree to send selected CV details and any job description I paste to this site's configured AI provider for summaries, suggestions, cover letters and ATS feedback. Name, contact fields, photo, references and additional notes are excluded. I will avoid sensitive details and review provider handling in the <a href="{% url 'core:privacy' %}" target="_blank" rel="noopener">privacy policy</a>. AI output may be inaccurate.
+          </span>
+        </label>
+        <button type="submit" class="btn btn-outline-primary btn-sm align-self-start">Switch to AI mode</button>
+      </form>
+    {% elif not ai_access %}
+      <a class="btn btn-outline-primary btn-sm" href="{% url 'billing:plans' %}">View Premium plans</a>
+    {% endif %}
+  </div>
+</div>

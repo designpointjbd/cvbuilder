@@ -1,0 +1,44 @@
+<div class="card ep-card border-primary-subtle" data-ai-result>
+  <div class="card-body">
+    {% if error %}
+      <div class="alert alert-warning mb-0" role="alert">{{ error }}</div>
+    {% elif task == "summary" %}
+      <h3 class="h6 fw-bold">AI-generated summary draft</h3>
+      <p class="small text-secondary">Review for accuracy before using it.</p>
+      <div class="mb-3" data-ai-summary-draft>{{ result }}</div>
+      <button class="btn btn-primary btn-sm" type="button" data-apply-ai-summary>
+        Use this draft
+      </button>
+    {% elif task == "suggestions" %}
+      <h3 class="h6 fw-bold">CV improvement suggestions</h3>
+      <p class="small text-secondary">These are suggestions only; your CV has not been changed.</p>
+      <div>{{ result|linebreaks }}</div>
+    {% elif task == "cover_letter" %}
+      <h3 class="h6 fw-bold">Cover-letter draft</h3>
+      <p class="small text-secondary">Personalize and fact-check this draft. It has not been saved to your CV.</p>
+      <div>{{ result|linebreaks }}</div>
+    {% elif task == "ats_check" %}
+      <h3 class="h6 fw-bold">ATS readiness review</h3>
+      {% if job_description_provided %}
+        <p class="small text-secondary">The review considers the job description you supplied, but does not parse your exported PDF. ATS behavior varies by system.</p>
+      {% else %}
+        <p class="small text-secondary">General content review only; add a job description for role-specific feedback. The exported PDF is not parsed and no universal ATS score is implied.</p>
+      {% endif %}
+      <h4 class="small fw-bold">Content completeness checks</h4>
+      <ul class="list-unstyled small">
+        {% for check in ats_checks %}
+          <li class="mb-1">
+            {% if check.passed %}
+              <span class="text-success fw-semibold">Present:</span>
+            {% else %}
+              <span class="text-warning-emphasis fw-semibold">Missing:</span>
+            {% endif %}
+            {{ check.label }}
+          </li>
+        {% endfor %}
+      </ul>
+      <h4 class="small fw-bold">AI review and recommendations</h4>
+      <div>{{ result|linebreaks }}</div>
+    {% endif %}
+  </div>
+</div>

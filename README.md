@@ -4,8 +4,8 @@ A Europass-style CV builder: Django backend, Bootstrap 5 + HTMX frontend, and a
 Cloudflare Worker edge that serves static assets and proxies dynamic traffic.
 
 **Module 3 (this release): accounts, site settings, the CV library and every
-Europass content section.** PDF export with WeasyPrint, sharing links and
-language variants come next.
+Europass content section.** Print-ready A4 CVs can be saved as PDF in the
+browser; Docker deployments also provide direct WeasyPrint downloads.
 
 ---
 
@@ -44,12 +44,18 @@ language variants come next.
 | Add / edit a section entry | `/cvs/<id>/sections/<slug>/add/`, `…/<item>/edit/` |
 | Delete a section entry (POST) | `/cvs/<id>/sections/<slug>/<item>/delete/` |
 | Server-rendered preview partial | `/cvs/<id>/preview/` |
+| Print-ready A4 page | `/cvs/<id>/print/` |
+| Direct PDF download (Docker/WeasyPrint) | `/cvs/<id>/pdf/` |
 | Delete a CV (confirm page or modal, POST) | `/cvs/<id>/delete/` |
 | Duplicate a CV | `/cvs/<id>/duplicate/` (POST) |
 
 - `CV` model: owner, internal title, target role, summary, template, language,
-  personal details (name, email, phone, address, photo) and timestamps; ordering
-  is `-updated_at` with an `(owner, -updated_at)` index.
+  per-document colors and font, personal details (name, email, phone, address,
+  photo) and timestamps; ordering is `-updated_at` with an
+  `(owner, -updated_at)` index.
+- CV/PDF headings and labels follow the selected document language; user-entered
+  content is not automatically translated. Color pickers and curated font choices
+  style both the live preview and exported document.
 - Ownership is enforced in every query (`cv_queryset(request.user)` +
   `get_object_or_404`), so another user's CV is a `404`, never a leak.
 - Completion score (0–100) combines CV fields with the owner's profile and the
@@ -106,8 +112,24 @@ Everything is cached in Redis (LocMem locally) and invalidated on save, so admin
 edits appear immediately without a deploy. Values are exposed to templates as
 `{{ brand }}` (not `{{ site }}` — Django's auth views inject their own `site`).
 
+Website pages and their plain-text content blocks (Home, About, Terms and
+Privacy) are managed separately in Django admin. Homepage features and steps
+can be reordered and edited there; HTML is escaped when displayed.
+
 The `MaintenanceModeMiddleware` returns a branded `503` for visitors while letting
 staff, `/admin/`, static files, health checks and the login page through.
+
+### Billing (`apps/billing`)
+
+| Feature | Route |
+| --- | --- |
+| Free and Premium plan comparison | `/billing/` |
+| Stripe Checkout (POST) | `/billing/checkout/<plan>/` |
+| Stripe billing portal (POST) | `/billing/portal/` |
+| Signed Stripe webhook | `/billing/stripe/webhook/` |
+
+Premium unlocks the Executive, Creative and Portfolio CV layouts plus AI tools.
+CV editing, free layouts and PDF downloads stay available without a subscription.
 
 ---
 
@@ -195,6 +217,8 @@ All configuration is environment driven (`.env` is loaded automatically).
 | `AVATAR_MAX_UPLOAD_SIZE` | `5242880` | Avatar upload limit |
 | `CV_MAX_PER_USER` | `50` | Saved CVs per account |
 | `CV_PHOTO_MAX_UPLOAD_SIZE` | `5242880` | CV photo upload limit |
+| `STRIPE_SECRET_KEY` | unset | Stripe API secret; keep in deployment secrets |
+| `STRIPE_WEBHOOK_SECRET` | unset | Signing secret for `/billing/stripe/webhook/` |
 
 Production (`config.settings.prod`) refuses to start with the default secret key
 and enables HSTS, secure cookies and SSL redirect (each overridable for
@@ -204,10 +228,46 @@ local/compose use).
 
 ## Admin
 
-- `/admin/` — users and site settings.
+- `/admin/` — users, CVs, built-in CV templates, website pages and user activity.
 - "Site settings" is a singleton: opening the changelist jumps straight to the
   edit form, and deletion is disabled.
 - Changes invalidate the cache immediately; no restart needed.
+- CV templates can be renamed, described or disabled. Adding a new visual
+  layout still requires a code change. Built-ins include Europass classic,
+  Modern sidebar, Minimal / ATS, Corporate and Two column; each CV can be
+  switched between active templates and styled with its own colors and font.
+- Executive, Creative and Portfolio are Premium layouts. Active paid
+  subscriptions also unlock AI summaries, suggestions, cover letters and ATS
+  checks; free templates, editing and PDF downloads remain free.
+- Premium Monthly and Premium Annual plans are seeded inactive with no price.
+  Set each plan's currency and amount (minor units) in admin, then activate it.
+- Stripe Checkout handles payments; signed webhooks control access, and the
+  Stripe customer portal lets subscribers manage billing and cancellation.
+- Activity records account signups/sign-ins and CV creation, edits, deletion,
+  duplication and exports. They do not store IP addresses or CV text.
+
+---
+
+## Billing setup
+
+1. Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the backend's
+   deployment environment; never put live keys in source control.
+2. In `/admin/`, set prices and currency for Premium Monthly and Premium Annual,
+   then activate those plans. Prices use Stripe's minor units (for example,
+   `499` means EUR 4.99).
+3. Configure the Stripe customer portal to allow subscription cancellation and
+   billing updates.
+4. Register `https://<your-domain>/billing/stripe/webhook/` in Stripe and enable
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted`,
+   `invoice.paid` and `invoice.payment_failed`.
+5. Test Checkout and webhook delivery with Stripe test-mode keys before using
+   live credentials. Premium access is granted only after a verified webhook;
+   the return page alone never activates a subscription.
+
+The webhook stores event identifiers for idempotent processing and verifies
+Stripe signatures. Card details are entered at Stripe and are not stored by
+this application.
 
 ---
 
@@ -227,9 +287,9 @@ suffixes, cross-user 404 isolation and dashboard aggregates), and Module 3:
 personal details (plain + HTMX, validation, photo size, owner prefill), add/edit/
 delete for all eight sections (plain + HTMX + standalone no-JS page), unknown
 section 404s, ownership isolation, preview rendering and the section-aware
-completion score.
-
-Current status: **98 tests passing**.
+completion score. Billing tests cover Checkout session creation, Stripe webhook
+signature validation/idempotency and event ordering, subscription access,
+Premium template restrictions, and paid AI gates.
 
 ---
 
@@ -270,9 +330,9 @@ python manage.py migrate --settings=config.settings.prod
 python manage.py createsuperuser --settings=config.settings.prod
 ```
 
-> **PDF note:** Vercel's Python runtime does not include Pango/Cairo, so
-> WeasyPrint cannot run there. The `Dockerfile` (or any VM/container host) ships
-> those libraries and is the intended home for PDF generation.
+> **PDF note:** Direct PDF downloads use WeasyPrint and are available in the
+> Docker image (which includes Pango/Cairo). Vercel does not include those
+> native libraries; there, use the print page's **Print / Save as PDF** option.
 
 ### 3. Cloudflare Worker
 
@@ -317,7 +377,7 @@ build time and runs Gunicorn with a `/healthz` health check.
 ```
 backend/                Django backend repository
   config/               settings (base/dev/prod/test), urls, wsgi, asgi
-  apps/                 accounts, core and CV builder
+  apps/                 accounts, core, CV builder and billing
   templates/            pages, forms and partials
   static/               CSS/JS/SVG + vendored Bootstrap and HTMX
   api/index.py           Vercel WSGI entrypoint
@@ -344,6 +404,5 @@ docker-compose.yml      Django + Postgres + Redis (inside backend/)
 
 ## Roadmap
 
-1. WeasyPrint PDF export with downloadable templates.
-2. Language variants, sharing links and recruiter-facing review pages.
-3. Drag-to-reorder sections and per-section visibility toggles.
+1. Language variants, sharing links and recruiter-facing review pages.
+2. Drag-to-reorder sections and per-section visibility toggles.

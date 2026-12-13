@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.urls import reverse
 
@@ -24,6 +25,11 @@ class CV(models.Model):
         EUROPASS = "europass", "Europass classic"
         MODERN = "modern", "Modern sidebar"
         MINIMAL = "minimal", "Minimal / ATS"
+        CORPORATE = "corporate", "Corporate"
+        TWO_COLUMN = "two_column", "Two column"
+        EXECUTIVE = "executive", "Executive"
+        CREATIVE = "creative", "Creative"
+        PORTFOLIO = "portfolio", "Portfolio"
 
     class Language(models.TextChoices):
         EN = "en", "English"
@@ -40,6 +46,18 @@ class CV(models.Model):
         NL = "nl", "Dutch"
         TR = "tr", "Turkish"
         EL = "el", "Greek"
+
+    class FontFamily(models.TextChoices):
+        INTER = "inter", "Inter"
+        ARIAL = "arial", "Arial"
+        GEORGIA = "georgia", "Georgia"
+        TIMES = "times", "Times New Roman"
+        VERDANA = "verdana", "Verdana"
+
+    color_validator = RegexValidator(
+        regex=r"^#[0-9a-fA-F]{6}$",
+        message="Enter a six-digit hex colour such as #003399.",
+    )
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -69,7 +87,25 @@ class CV(models.Model):
         max_length=5,
         choices=Language.choices,
         default=Language.EN,
-        help_text="Language this CV is written in.",
+        help_text="Language for printed CV headings and labels; entered content is not translated.",
+    )
+    primary_color = models.CharField(
+        max_length=7,
+        default="#003399",
+        validators=(color_validator,),
+        help_text="Color used for CV headings and key accents.",
+    )
+    accent_color = models.CharField(
+        max_length=7,
+        default="#FFCC00",
+        validators=(color_validator,),
+        help_text="Secondary color used for decorative accents.",
+    )
+    font_family = models.CharField(
+        max_length=8,
+        choices=FontFamily.choices,
+        default=FontFamily.INTER,
+        help_text="Font used in the CV preview and exported document.",
     )
 
     # -- Personal details (pre-filled from the account, editable per CV) ------
@@ -97,6 +133,17 @@ class CV(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    @property
+    def template_name(self) -> str:
+        if not hasattr(self, "_template_name_cache"):
+            self._template_name_cache = (
+                CVTemplate.objects.filter(pk=self.template)
+                .values_list("name", flat=True)
+                .first()
+                or self.get_template_display()
+            )
+        return self._template_name_cache
 
     def get_absolute_url(self) -> str:
         return reverse("cvs:editor", args=[self.pk])
@@ -194,6 +241,31 @@ class CV(models.Model):
         if self.completion >= 40:
             return "In progress"
         return "Just started"
+
+
+class CVTemplate(models.Model):
+    """Admin-managed availability and labels for the built-in CV layouts."""
+
+    slug = models.CharField(max_length=20, primary_key=True)
+    name = models.CharField(max_length=60)
+    description = models.CharField(max_length=180, blank=True)
+    is_premium = models.BooleanField(
+        default=False,
+        help_text="Premium layouts are available only with an active paid subscription.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Inactive layouts remain on existing CVs but cannot be selected for new or changed CVs.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name = "CV template"
+        verbose_name_plural = "CV templates"
+
+    def __str__(self) -> str:
+        return self.name
 
 
 # ---------------------------------------------------------------------------

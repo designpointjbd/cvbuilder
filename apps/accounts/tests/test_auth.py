@@ -9,6 +9,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from django.contrib.auth.tokens import default_token_generator
+from apps.core.models import UserActivity
 
 User = get_user_model()
 
@@ -47,6 +48,11 @@ class SignUpTests(AuthTestCase):
         self.assertEqual(user.first_name, "Ana")
         self.assertIsNotNone(user.terms_accepted_at)
         self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+        self.assertTrue(
+            UserActivity.objects.filter(
+                user=user, event=UserActivity.Event.SIGNUP
+            ).exists()
+        )
 
     def test_signup_via_htmx_returns_redirect_header(self):
         response = self.client.post(
@@ -100,6 +106,11 @@ class LoginTests(AuthTestCase):
         )
         self.assertRedirects(response, reverse("accounts:dashboard"))
         self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+        self.assertTrue(
+            UserActivity.objects.filter(
+                user=user, event=UserActivity.Event.LOGIN
+            ).exists()
+        )
 
     def test_login_htmx_sets_redirect_header(self):
         user = self.create_user()

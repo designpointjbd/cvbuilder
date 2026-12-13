@@ -1,46 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}About · {{ brand.site_name }}{% endblock %}
+{% block title %}{{ page.title }} · {{ brand.site_name }}{% endblock %}
+{% block meta_description %}{{ page.seo_description|default:brand.meta_description }}{% endblock %}
 
 {% block content %}
 <section class="py-5">
   <div class="container ep-max-70">
-    <span class="ep-pill">About</span>
-    <h1 class="display-6 fw-bold mt-3 mb-3">A simpler way to build a European CV</h1>
-    <p class="lead text-secondary mb-4">
-      {{ brand.site_name }} exists to remove the friction between “I need a CV” and “I sent a great application”.
-    </p>
-    <p class="text-secondary">
-      We follow the Europass structure because recruiters and employers across Europe recognise it.
-      Instead of starting with a blank page, you answer a few focused questions and get a clean, consistent document
-      that highlights your experience, education, languages and skills.
-    </p>
-    <p class="text-secondary">
-      The builder is designed to stay out of your way: fast forms, automatic saving, a live preview and a PDF export
-      that prints exactly as it looks on screen.
-    </p>
-
-    <div class="row g-4 mt-4">
-      <div class="col-md-4">
-        <div class="card ep-card border-0 h-100"><div class="card-body p-4">
-          <h2 class="h6 fw-bold">Privacy first</h2>
-          <p class="small text-secondary mb-0">Your CV data belongs to you. Nothing is shared or sold.</p>
-        </div></div>
-      </div>
-      <div class="col-md-4">
-        <div class="card ep-card border-0 h-100"><div class="card-body p-4">
-          <h2 class="h6 fw-bold">Standards that matter</h2>
-          <p class="small text-secondary mb-0">Europass layout, A4 output and readable typography.</p>
-        </div></div>
-      </div>
-      <div class="col-md-4">
-        <div class="card ep-card border-0 h-100"><div class="card-body p-4">
-          <h2 class="h6 fw-bold">Always improving</h2>
-          <p class="small text-secondary mb-0">New modules and export options are on the roadmap.</p>
-        </div></div>
-      </div>
-    </div>
-
+    <span class="ep-pill">{{ page.eyebrow }}</span>
+    <h1 class="display-6 fw-bold mt-3 mb-3">{{ page.heading }}</h1>
+    {% if page.intro %}<p class="lead text-secondary mb-4">{{ page.intro }}</p>{% endif %}
+    {% for block in blocks %}
+      <h2 class="h5 fw-bold mt-4">{{ block.heading }}</h2>
+      {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
+    {% endfor %}
     {% if brand.contact_email %}
       <div class="alert alert-light border mt-5 mb-0">
         Questions or feedback? Email us at <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.

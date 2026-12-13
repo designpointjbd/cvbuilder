@@ -5,7 +5,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from apps.core.models import SiteSettings
+from apps.core.models import SitePage, SiteSettings
 from apps.core.storage import CloudinaryStorage
 
 User = get_user_model()
@@ -68,6 +68,61 @@ class SiteSettingsRenderingTests(TestCase):
         self.assertContains(response, "Career Studio")
         self.assertContains(response, "CVs that get replies.")
         self.assertContains(response, "hello@career.studio")
+
+    def test_homepage_copy_and_features_are_editable(self):
+        page = SitePage.objects.get(slug=SitePage.Slug.HOME)
+        page.heading = "A headline from the CMS"
+        page.feature_heading = "CMS-managed features"
+        page.save()
+        feature = page.blocks.get(heading="Europass structure")
+        feature.heading = "A custom feature"
+        feature.body = "<script>alert(1)</script>"
+        feature.save()
+
+        response = self.client.get(reverse("core:home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A headline from the CMS")
+        self.assertContains(response, "CMS-managed features")
+        self.assertContains(response, "A custom feature")
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;", html=False)
+        self.assertNotContains(response, "<script>alert(1)</script>", html=False)
+
+    def test_about_page_uses_editable_content_blocks(self):
+        page = SitePage.objects.get(slug=SitePage.Slug.ABOUT)
+        block = page.blocks.first()
+        block.body = "Updated text from the admin."
+        block.save()
+
+        response = self.client.get(reverse("core:about"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Updated text from the admin.")
+
+    def test_unpublished_page_is_not_public(self):
+        page = SitePage.objects.get(slug=SitePage.Slug.PRIVACY)
+        page.is_published = False
+        page.save()
+
+        self.assertEqual(self.client.get(reverse("core:privacy")).status_code, 404)
+
+    def test_staff_can_manage_cms_templates_and_activity_in_admin(self):
+        staff = User.objects.create_superuser(
+            email="admin@example.com", password="S3curePass!2026"
+        )
+        self.client.force_login(staff)
+
+        routes = (
+            reverse("admin:core_sitepage_changelist"),
+            reverse("admin:core_sitepage_change", args=[SitePage.objects.get(slug="home").pk]),
+            reverse("admin:cvs_cvtemplate_changelist"),
+            reverse("admin:core_useractivity_changelist"),
+            reverse("admin:accounts_user_change", args=[staff.pk]),
+        )
+        for route in routes:
+            with self.subTest(route=route):
+                response = self.client.get(route)
+                self.assertEqual(response.status_code, 200)
 
     def test_health_endpoint(self):
         response = self.client.get(reverse("core:health"))
