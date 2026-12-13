@@ -245,8 +245,9 @@ pooled endpoint also set `DB_DISABLE_SERVER_SIDE_CURSORS=true`.
 
 The repo includes `.python-version` (Python 3.13), `vercel.json` and
 `api/index.py` (WSGI entrypoint). Vercel detects the Python runtime from the
-entrypoint. Import the project, then set these environment variables for
-Production/Preview:
+entrypoint. The build collects assets into `staticfiles/`, configured as the
+Vercel output directory. Import the project, then set these environment
+variables for Production/Preview:
 
 ```
 DJANGO_SETTINGS_MODULE=config.settings.prod
