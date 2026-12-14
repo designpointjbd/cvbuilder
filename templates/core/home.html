@@ -166,8 +166,8 @@
       {% for template in cv_templates %}
         <article class="ep-showcase-card">
           <div class="ep-showcase-preview">
-            {% if template.preview_image %}
-              <img src="{{ template.preview_image.url }}" alt="{{ template.name }} CV template preview" loading="lazy" class="ep-showcase-preview-img">
+            {% if template.preview_url %}
+              <img src="{{ template.preview_url }}" alt="{{ template.name }} CV template preview" loading="lazy" class="ep-showcase-preview-img">
             {% else %}
               <div class="ep-showcase-fallback">
                 <div class="ep-showcase-fallback-top">
@@ -204,8 +204,8 @@
       {% for template in cv_templates %}
         <article class="ep-showcase-card" aria-hidden="true">
           <div class="ep-showcase-preview">
-            {% if template.preview_image %}
-              <img src="{{ template.preview_image.url }}" alt="" loading="lazy" class="ep-showcase-preview-img">
+            {% if template.preview_url %}
+              <img src="{{ template.preview_url }}" alt="" loading="lazy" class="ep-showcase-preview-img">
             {% else %}
               <div class="ep-showcase-fallback">
                 <div class="ep-showcase-fallback-top">
