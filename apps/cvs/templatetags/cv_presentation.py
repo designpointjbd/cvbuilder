@@ -12,6 +12,12 @@ register = template.Library()
 
 
 @register.filter
+def cv_section_order(cv, slug: str) -> int:
+    order = cv.section_order or []
+    return order.index(slug) if slug in order else 99
+
+
+@register.filter
 def cv_label(language: str, key: str) -> str:
     return get_label(language, key)
 

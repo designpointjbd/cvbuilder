@@ -1,0 +1,26 @@
+<div class="border rounded-3 p-3" data-vacancy-match>
+  {% if error %}
+    <div class="alert alert-warning mb-0">{{ error }}</div>
+  {% elif not match.provided %}
+    <p class="small text-secondary mb-0">Paste a vacancy to calculate an advisory keyword overlap.</p>
+  {% else %}
+    <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+      <h4 class="h6 fw-bold mb-0">Vacancy match</h4>
+      <span class="ep-tag">{{ match.score }}% keyword overlap</span>
+    </div>
+    <div class="progress ep-progress mb-3" role="progressbar"
+         aria-label="Advisory vacancy keyword overlap"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ match.score }}">
+      <div class="progress-bar" style="width: {{ match.score }}%"></div>
+    </div>
+    {% if match.matched %}
+      <p class="small mb-1"><strong>Likely present:</strong> {{ match.matched|join:", " }}</p>
+    {% endif %}
+    {% if match.missing %}
+      <p class="small mb-2"><strong>Consider reviewing:</strong> {{ match.missing|join:", " }}</p>
+    {% endif %}
+    <p class="small text-secondary mb-0">
+      This is a transparent keyword-overlap indicator, not an ATS prediction or an employer match score.
+    </p>
+  {% endif %}
+</div>

@@ -34,6 +34,9 @@
           <li class="nav-item">
             <a class="nav-link" href="{% url 'cvs:list' %}">My CVs</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'cvs:cover_letter_list' %}">Cover letters</a>
+          </li>
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button"
                data-bs-toggle="dropdown" aria-expanded="false">
@@ -49,6 +52,7 @@
             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
               <li><a class="dropdown-item" href="{% url 'accounts:dashboard' %}">Dashboard</a></li>
               <li><a class="dropdown-item" href="{% url 'cvs:list' %}">My CVs</a></li>
+              <li><a class="dropdown-item" href="{% url 'cvs:cover_letter_list' %}">Cover letters</a></li>
               <li><a class="dropdown-item" href="{% url 'cvs:builder_new' %}">New CV</a></li>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">My profile</a></li>

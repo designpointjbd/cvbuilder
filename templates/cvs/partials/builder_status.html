@@ -28,5 +28,9 @@
         Nothing missing — this CV is ready to send.
       </p>
     {% endif %}
+    <p class="small text-secondary mt-3 mb-0">
+      <strong>A4 preview estimate:</strong> {{ cv.estimated_pages }} page{{ cv.estimated_pages|pluralize }}.
+      This is an estimate, not the PDF renderer's final page count.
+    </p>
   </div>
 </div>

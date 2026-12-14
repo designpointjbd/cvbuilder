@@ -11,8 +11,24 @@ from apps.billing.models import Subscription, SubscriptionPlan
 from apps.core.ai import AIQuotaExhausted, AIRateLimited
 from apps.core.models import AISettings
 from apps.cvs.models import CV
+from apps.cvs.ai import vacancy_match
 
 from .base import CVTestMixin
+
+
+class VacancyMatchTests(CVTestMixin, TestCase):
+    def test_vacancy_match_is_local_advisory_keyword_overlap(self):
+        cv = self.create_cv(
+            summary="Python developer with Django and SQL experience.",
+            target_role="Python Developer",
+        )
+        result = vacancy_match(
+            cv,
+            "We need a Python developer with Django, PostgreSQL and AWS experience.",
+        )
+        self.assertTrue(result["provided"])
+        self.assertGreater(result["score"], 0)
+        self.assertLessEqual(result["score"], 100)
 
 
 class CVAIAssistanceTests(CVTestMixin, TestCase):

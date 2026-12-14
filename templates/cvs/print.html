@@ -50,16 +50,20 @@
 
     <div class="cv-print-content">
       {% if cv.summary %}
-        <section class="cv-print-section cv-print-profile">
+        {% if "profile" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-profile" style="order: {{ cv|cv_section_order:'profile' }};">
           <h2>{{ cv.language|cv_label:"profile" }}</h2>
           <p class="cv-print-preserve">{{ cv.summary }}</p>
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.experiences.all %}
-        <section class="cv-print-section cv-print-work">
+        {% if "experience" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-work" style="order: {{ cv|cv_section_order:'experience' }};">
           <h2>{{ cv.language|cv_label:"experience" }}</h2>
           {% for item in cv.experiences.all %}
+            {% if item.is_included %}
             <article class="cv-print-entry">
               <div class="cv-print-entry-heading">
                 <div>
@@ -76,14 +80,18 @@
                 </ul>
               {% endif %}
             </article>
+            {% endif %}
           {% endfor %}
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.education.all %}
-        <section class="cv-print-section cv-print-education">
+        {% if "education" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-education" style="order: {{ cv|cv_section_order:'education' }};">
           <h2>{{ cv.language|cv_label:"education" }}</h2>
           {% for item in cv.education.all %}
+            {% if item.is_included %}
             <article class="cv-print-entry">
               <div class="cv-print-entry-heading">
                 <div>
@@ -96,39 +104,51 @@
               </div>
               {% if item.grade %}<p class="cv-print-detail">{{ cv.language|cv_label:"grade" }}: {{ item.grade }}</p>{% endif %}
             </article>
+            {% endif %}
           {% endfor %}
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.skills.all %}
-        <section class="cv-print-section cv-print-skills">
+        {% if "skills" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-skills" style="order: {{ cv|cv_section_order:'skills' }};">
           <h2>{{ cv.language|cv_label:"skills" }}</h2>
           <ul class="cv-print-list cv-print-skills">
             {% for item in cv.skills.all %}
+              {% if item.is_included %}
               <li><strong>{{ item.name }}</strong> <span>{{ item.get_category_display|cv_translate:cv.language }} · {{ item.get_level_display|cv_translate:cv.language }}</span></li>
+              {% endif %}
             {% endfor %}
           </ul>
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.cv_languages.all %}
-        <section class="cv-print-section cv-print-languages">
+        {% if "languages" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-languages" style="order: {{ cv|cv_section_order:'languages' }};">
           <h2>{{ cv.language|cv_label:"languages" }}</h2>
           <ul class="cv-print-list">
             {% for item in cv.cv_languages.all %}
+              {% if item.is_included %}
               <li>
                 <strong>{{ item.name }}</strong> — {{ item.get_level_display|cv_translate:cv.language }}
                 {% if item.certificate %}<span class="cv-print-detail"> · {{ item.certificate }}</span>{% endif %}
               </li>
+              {% endif %}
             {% endfor %}
           </ul>
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.projects.all %}
-        <section class="cv-print-section cv-print-projects">
+        {% if "projects" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-projects" style="order: {{ cv|cv_section_order:'projects' }};">
           <h2>{{ cv.language|cv_label:"projects" }}</h2>
           {% for item in cv.projects.all %}
+            {% if item.is_included %}
             <article class="cv-print-entry">
               <div class="cv-print-entry-heading">
                 <h3>{{ item.title }}</h3>
@@ -137,14 +157,18 @@
               <p class="cv-print-preserve">{{ item.description }}</p>
               {% if item.url %}<p class="cv-print-detail"><a href="{{ item.url }}">{{ item.url }}</a></p>{% endif %}
             </article>
+            {% endif %}
           {% endfor %}
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.certifications.all %}
-        <section class="cv-print-section cv-print-certifications">
+        {% if "certifications" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-certifications" style="order: {{ cv|cv_section_order:'certifications' }};">
           <h2>{{ cv.language|cv_label:"certifications" }}</h2>
           {% for item in cv.certifications.all %}
+            {% if item.is_included %}
             <article class="cv-print-entry">
               <div class="cv-print-entry-heading">
                 <div>
@@ -155,26 +179,34 @@
               </div>
               {% if item.url %}<p class="cv-print-detail"><a href="{{ item.url }}">{{ item.url }}</a></p>{% endif %}
             </article>
+            {% endif %}
           {% endfor %}
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.additional.all %}
-        <section class="cv-print-section cv-print-additional">
+        {% if "additional" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-additional" style="order: {{ cv|cv_section_order:'additional' }};">
           <h2>{{ cv.language|cv_label:"additional" }}</h2>
           {% for item in cv.additional.all %}
+            {% if item.is_included %}
             <article class="cv-print-entry">
               <h3>{{ item.title }} <span class="cv-print-category">{{ item.get_category_display|cv_translate:cv.language }}</span></h3>
               {% if item.description %}<p class="cv-print-preserve">{{ item.description }}</p>{% endif %}
             </article>
+            {% endif %}
           {% endfor %}
         </section>
+        {% endif %}
       {% endif %}
 
       {% if cv.references.all %}
-        <section class="cv-print-section cv-print-references">
+        {% if "references" not in cv.hidden_sections %}
+        <section class="cv-print-section cv-print-references" style="order: {{ cv|cv_section_order:'references' }};">
           <h2>{{ cv.language|cv_label:"references" }}</h2>
           {% for item in cv.references.all %}
+            {% if item.is_included %}
             <article class="cv-print-entry">
               <h3>{{ item.name }}</h3>
               {% if item.job_title or item.company %}
@@ -186,8 +218,10 @@
                 {% if item.relationship %}<span>{{ item.relationship }}</span>{% endif %}
               </div>
             </article>
+            {% endif %}
           {% endfor %}
         </section>
+        {% endif %}
       {% endif %}
     </div>
   </article>

@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 
 def _month_label(value) -> str:
@@ -53,6 +54,10 @@ class CV(models.Model):
         GEORGIA = "georgia", "Georgia"
         TIMES = "times", "Times New Roman"
         VERDANA = "verdana", "Verdana"
+
+    class SectionChronology(models.TextChoices):
+        REVERSE = "reverse", "Most recent first"
+        CUSTOM = "custom", "My custom order"
 
     color_validator = RegexValidator(
         regex=r"^#[0-9a-fA-F]{6}$",
@@ -107,6 +112,15 @@ class CV(models.Model):
         default=FontFamily.INTER,
         help_text="Font used in the CV preview and exported document.",
     )
+    chronology = models.CharField(
+        max_length=8,
+        choices=SectionChronology.choices,
+        default=SectionChronology.REVERSE,
+        help_text="How dated sections are ordered in the CV.",
+    )
+    section_order = models.JSONField(default=list, blank=True)
+    hidden_sections = models.JSONField(default=list, blank=True)
+    excluded_entries = models.JSONField(default=dict, blank=True)
 
     # -- Personal details (pre-filled from the account, editable per CV) ------
     first_name = models.CharField(max_length=150, blank=True)
@@ -235,6 +249,38 @@ class CV(models.Model):
         return self.completion >= 80
 
     @property
+    def estimated_pages(self) -> int:
+        text_weight = len((self.summary or "").strip()) + len((self.address or "").strip())
+        for manager_name in (
+            "experiences",
+            "education",
+            "skills",
+            "cv_languages",
+            "projects",
+            "certifications",
+            "references",
+            "additional",
+        ):
+            for item in getattr(self, manager_name).all():
+                text_weight += sum(
+                    len(str(getattr(item, field.name, "") or ""))
+                    for field in item._meta.concrete_fields
+                    if field.name not in {"id", "cv", "created_at", "updated_at", "sort_order"}
+                )
+        if text_weight == 0:
+            return 1
+        return max(1, (text_weight + 3000) // 3200)
+
+    @property
+    def page_warning(self) -> str:
+        pages = self.estimated_pages
+        if pages == 1:
+            return "The current content is estimated to fit on one A4 page."
+        if pages == 2:
+            return "The current content is estimated to need two A4 pages. Review spacing and remove less relevant detail if you prefer a shorter CV."
+        return f"The current content is estimated to need {pages} A4 pages. Use only the strongest evidence and limit repeated detail."
+
+    @property
     def status_label(self) -> str:
         if self.is_ready:
             return "Ready to send"
@@ -277,6 +323,8 @@ class CVSection(models.Model):
     """Shared behaviour for repeatable CV entries."""
 
     cv = models.ForeignKey(CV, on_delete=models.CASCADE)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_included = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -309,7 +357,7 @@ class WorkExperience(CVSection):
     responsibilities = models.TextField(
         max_length=2000,
         blank=True,
-        help_text="One responsibility or achievement per line — each becomes a bullet.",
+        help_text="Use a strong action verb and measurable evidence. Example: “Created a dashboard that cut reporting time by 30%.”",
     )
 
     class Meta(CVSection.Meta):
@@ -510,3 +558,122 @@ class AdditionalEntry(CVSection):
 
     def __str__(self) -> str:
         return self.title
+
+
+class CoverLetter(models.Model):
+    class Template(models.TextChoices):
+        CLASSIC = "classic", "Classic"
+        MODERN = "modern", "Modern"
+        MINIMAL = "minimal", "Minimal"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        READY = "ready", "Ready to send"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="cover_letters",
+    )
+    cv = models.ForeignKey(
+        CV,
+        on_delete=models.SET_NULL,
+        related_name="cover_letters",
+        null=True,
+        blank=True,
+    )
+    title = models.CharField(max_length=120, default="Untitled cover letter")
+    application_name = models.CharField(
+        max_length=160,
+        blank=True,
+        help_text="Use the same application name to keep related letter versions together.",
+    )
+    employer = models.CharField(max_length=160, blank=True)
+    position = models.CharField(max_length=160, blank=True)
+    vacancy_reference = models.CharField(max_length=160, blank=True)
+    vacancy_url = models.URLField(blank=True)
+    letter_date = models.DateField(default=timezone.localdate)
+    subject = models.CharField(max_length=200, blank=True)
+    language = models.CharField(
+        max_length=5,
+        choices=CV.Language.choices,
+        default=CV.Language.EN,
+    )
+    template = models.CharField(
+        max_length=12,
+        choices=Template.choices,
+        default=Template.CLASSIC,
+    )
+    motivation = models.TextField(max_length=2000, blank=True)
+    skills_evidence = models.TextField(max_length=3000, blank=True)
+    employer_fit = models.TextField(max_length=2000, blank=True)
+    vacancy_text = models.TextField(max_length=8000, blank=True)
+    keywords = models.JSONField(default=list, blank=True)
+    status = models.CharField(
+        max_length=8,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at",)
+        indexes = [
+            models.Index(
+                fields=("owner", "-updated_at"),
+                name="letter_owner_updated_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+    @property
+    def word_count(self) -> int:
+        text = " ".join(
+            (self.motivation, self.skills_evidence, self.employer_fit)
+        )
+        return len(text.split())
+
+    @property
+    def is_over_one_page_target(self) -> bool:
+        return self.word_count > 500
+
+    @property
+    def greeting(self) -> str:
+        return {
+            CV.Language.EN: "Dear Hiring Manager,",
+            CV.Language.DE: "Sehr geehrte Damen und Herren,",
+            CV.Language.FR: "Madame, Monsieur,",
+            CV.Language.IT: "Gentile responsabile delle assunzioni,",
+            CV.Language.ES: "Estimado/a responsable de selección:",
+            CV.Language.SQ: "I nderuar përgjegjës i rekrutimit,",
+            CV.Language.MK: "Почитуван/а,",
+            CV.Language.SR: "Poštovani,",
+            CV.Language.HR: "Poštovani,",
+            CV.Language.PL: "Szanowni Państwo,",
+            CV.Language.PT: "Exmo(a). Senhor(a),",
+            CV.Language.NL: "Geachte heer/mevrouw,",
+            CV.Language.TR: "Sayın Yetkili,",
+            CV.Language.EL: "Αξιότιμε κύριε/κυρία,",
+        }.get(self.language, "Dear Hiring Manager,")
+
+    @property
+    def closing(self) -> str:
+        return {
+            CV.Language.EN: "Yours sincerely,",
+            CV.Language.DE: "Mit freundlichen Grüßen",
+            CV.Language.FR: "Je vous prie d’agréer, Madame, Monsieur, mes salutations distinguées.",
+            CV.Language.IT: "Cordiali saluti,",
+            CV.Language.ES: "Atentamente,",
+            CV.Language.SQ: "Me respekt,",
+            CV.Language.MK: "Со почит,",
+            CV.Language.SR: "S poštovanjem,",
+            CV.Language.HR: "S poštovanjem,",
+            CV.Language.PL: "Z poważaniem,",
+            CV.Language.PT: "Com os melhores cumprimentos,",
+            CV.Language.NL: "Met vriendelijke groet,",
+            CV.Language.TR: "Saygılarımla,",
+            CV.Language.EL: "Με εκτίμηση,",
+        }.get(self.language, "Yours sincerely,")

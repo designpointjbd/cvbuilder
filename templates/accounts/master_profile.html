@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% load form_tags %}
+
+{% block title %}Master Europass profile · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="ep-pill">Reusable profile</span>
+        <h1 class="h2 fw-bold mt-2 mb-1">My Europass master profile</h1>
+        <p class="text-secondary mb-0">Store your full career record once, then import it into any CV.</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{% url 'accounts:profile' %}">Account details</a>
+        <a class="btn btn-outline-secondary" href="{% url 'accounts:dashboard' %}">Dashboard</a>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="card ep-card border-0 mb-4">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Import profile data</h2>
+            {% if user_cvs %}
+              <form method="post" action="{% url 'accounts:sync_master_profile' %}">
+                {% csrf_token %}
+                <label class="form-label fw-semibold" for="master-profile-cv">Existing CV</label>
+                <select class="form-select mb-3" id="master-profile-cv" name="cv">
+                  <option value="">Import into all my CVs</option>
+                  {% for cv in user_cvs %}
+                    <option value="{{ cv.pk }}">{{ cv.title }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn ep-btn-primary w-100" type="submit">
+                  Import empty sections
+                </button>
+                <p class="small text-secondary mt-2 mb-0">
+                  Existing CV content is kept. Only missing personal, summary and section data are filled.
+                </p>
+              </form>
+            {% else %}
+              <p class="small text-secondary mb-3">Create a CV and it will prefill automatically from this profile.</p>
+              <a class="btn ep-btn-primary w-100" href="{% url 'cvs:builder_new' %}">Create a CV</a>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card ep-card border-0">
+          <div class="card-body p-4">
+            <h2 class="h6 fw-bold mb-3">Master profile sections</h2>
+            <nav class="ep-master-nav d-grid gap-1" aria-label="Master profile sections">
+              {% for item in sections %}
+                <a href="?section={{ item.slug }}"
+                   class="ep-master-nav-link{% if item.slug == section %} is-active{% endif %}">
+                  <span>{{ item.label }}</span>
+                  <span class="ep-tag">{{ item.count }}</span>
+                </a>
+              {% endfor %}
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="card ep-card border-0 mb-4">
+          <div class="card-body p-4 p-lg-5">
+            <h2 class="h5 fw-bold mb-1">About you</h2>
+            <p class="text-secondary small mb-4">Personal summary, career direction and official details.</p>
+            <form method="post" action="{% url 'accounts:master_profile' %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="save_profile">
+              {% include "partials/form_errors.html" with form=profile_form %}
+              <div class="row">
+                <div class="col-md-6">{% include "partials/field.html" with field=profile_form.nationality %}</div>
+                <div class="col-md-6">{% include "partials/field.html" with field=profile_form.birthplace %}</div>
+              </div>
+              {% include "partials/field.html" with field=profile_form.about_me %}
+              {% include "partials/field.html" with field=profile_form.career_interests %}
+              {% include "partials/field.html" with field=profile_form.address %}
+              {% include "partials/field.html" with field=profile_form.work_authorization %}
+
+              <h3 class="h6 fw-bold mt-4 mb-3">Online presence & extras</h3>
+              <div class="row">
+                <div class="col-md-6">{% include "partials/field.html" with field=profile_form.website %}</div>
+                <div class="col-md-6">{% include "partials/field.html" with field=profile_form.linkedin_url %}</div>
+                <div class="col-md-6">{% include "partials/field.html" with field=profile_form.github_url %}</div>
+                <div class="col-md-6">{% include "partials/field.html" with field=profile_form.driving_licences %}</div>
+              </div>
+              {% include "partials/field.html" with field=profile_form.hobbies %}
+              <button class="btn ep-btn-primary" type="submit">Save master profile</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card ep-card border-0">
+          <div class="card-body p-4 p-lg-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h2 class="h5 fw-bold mb-1">{{ section_label }}</h2>
+                <p class="text-secondary small mb-0">Reusable entries that can be imported into CVs.</p>
+              </div>
+              <span class="ep-tag">{{ section_items|length }} saved</span>
+            </div>
+
+            {% if section_items %}
+              <div class="table-responsive mb-4">
+                <table class="table align-middle ep-table">
+                  <thead>
+                    <tr>
+                      {% if section == "work" %}
+                        <th>Role</th><th>Employer</th><th>Dates</th>
+                      {% elif section == "education" %}
+                        <th>Qualification</th><th>Institution</th><th>Dates</th>
+                      {% elif section == "skills" %}
+                        <th>Skill</th><th>Category</th><th>Level</th>
+                      {% elif section == "languages" %}
+                        <th>Language</th><th>CEFR</th><th>Certificate</th>
+                      {% elif section == "projects" %}
+                        <th>Project</th><th>Description</th><th>Link</th>
+                      {% elif section == "certifications" %}
+                        <th>Certificate</th><th>Issuer</th><th>Date</th>
+                      {% else %}
+                        <th>Type</th><th>Title</th><th>Date</th>
+                      {% endif %}
+                      <th class="text-end">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for item in section_items %}
+                      <tr>
+                        {% if section == "work" %}
+                          <td>{{ item.designation }}</td>
+                          <td>{{ item.company }}</td>
+                          <td>{{ item.start_date|date:"M Y" }} – {% if item.is_current %}Present{% elif item.end_date %}{{ item.end_date|date:"M Y" }}{% endif %}</td>
+                        {% elif section == "education" %}
+                          <td>{{ item.degree }}</td>
+                          <td>{{ item.institution }}</td>
+                          <td>{% if item.start_date %}{{ item.start_date|date:"M Y" }} – {% endif %}{% if item.is_current %}Present{% elif item.end_date %}{{ item.end_date|date:"M Y" }}{% endif %}</td>
+                        {% elif section == "skills" %}
+                          <td>{{ item.name }}</td><td>{{ item.get_category_display }}</td><td>{{ item.get_level_display }}</td>
+                        {% elif section == "languages" %}
+                          <td>{{ item.name }}</td><td>{{ item.get_level_display }}</td><td>{{ item.certificate|default:"—" }}</td>
+                        {% elif section == "projects" %}
+                          <td>{{ item.title }}</td><td>{{ item.description|truncatechars:80 }}</td><td>{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener">Open</a>{% else %}—{% endif %}</td>
+                        {% elif section == "certifications" %}
+                          <td>{{ item.name }}</td><td>{{ item.issuer }}</td><td>{{ item.issue_date|date:"M Y"|default:"—" }}</td>
+                        {% else %}
+                          <td>{{ item.get_category_display }}</td><td>{{ item.title }}</td><td>{{ item.date|date:"M Y"|default:"—" }}</td>
+                        {% endif %}
+                        <td class="text-end">
+                          <form method="post" action="{% url 'accounts:master_profile' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="section" value="{{ section }}">
+                            <input type="hidden" name="item" value="{{ item.pk }}">
+                            <button class="btn btn-outline-danger btn-sm" type="submit">Remove</button>
+                          </form>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'accounts:master_profile' %}?section={{ section }}" class="border rounded-3 p-3">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="add">
+              <input type="hidden" name="section" value="{{ section }}">
+              {% include "partials/form_errors.html" with form=entry_form %}
+              {% for field in entry_form %}
+                {% include "partials/field.html" with field=field %}
+              {% endfor %}
+              <button class="btn btn-outline-primary" type="submit">Add {{ section_label|lower }}</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

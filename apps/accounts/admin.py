@@ -5,7 +5,50 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import UserActivity
 
-from .models import User
+from .models import (
+    MasterProfile,
+    ProfileAdditionalEntry,
+    ProfileCertification,
+    ProfileEducation,
+    ProfileLanguage,
+    ProfileProject,
+    ProfileSkill,
+    ProfileWorkExperience,
+    User,
+)
+
+
+class ProfileWorkExperienceInline(admin.TabularInline):
+    model = ProfileWorkExperience
+    extra = 0
+
+
+class ProfileEducationInline(admin.TabularInline):
+    model = ProfileEducation
+    extra = 0
+
+
+class ProfileSkillInline(admin.TabularInline):
+    model = ProfileSkill
+    extra = 0
+
+
+class ProfileLanguageInline(admin.TabularInline):
+    model = ProfileLanguage
+    extra = 0
+
+
+@admin.register(MasterProfile)
+class MasterProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "nationality", "updated_at")
+    search_fields = ("user__email", "user__first_name", "user__last_name")
+    readonly_fields = ("updated_at",)
+    inlines = (
+        ProfileWorkExperienceInline,
+        ProfileEducationInline,
+        ProfileSkillInline,
+        ProfileLanguageInline,
+    )
 
 
 class UserActivityInline(admin.TabularInline):

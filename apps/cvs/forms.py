@@ -13,6 +13,7 @@ from .models import (
     CV,
     CVLanguage,
     CVTemplate,
+    CoverLetter,
     Education,
     Project,
     Reference,
@@ -113,6 +114,72 @@ class CVCreateForm(CVBaseForm, forms.ModelForm):
         set_template_choices(self, self.user)
 
 
+class CoverLetterForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = CoverLetter
+        fields = (
+            "title",
+            "application_name",
+            "cv",
+            "employer",
+            "position",
+            "vacancy_reference",
+            "vacancy_url",
+            "letter_date",
+            "subject",
+            "language",
+            "template",
+            "motivation",
+            "skills_evidence",
+            "employer_fit",
+            "vacancy_text",
+            "status",
+        )
+        widgets = {
+            "letter_date": DATE_WIDGET,
+            "motivation": forms.Textarea(
+                attrs={"rows": 4, "spellcheck": "true", "maxlength": 2000}
+            ),
+            "skills_evidence": forms.Textarea(
+                attrs={"rows": 5, "spellcheck": "true", "maxlength": 3000}
+            ),
+            "employer_fit": forms.Textarea(
+                attrs={"rows": 4, "spellcheck": "true", "maxlength": 2000}
+            ),
+            "vacancy_text": forms.Textarea(
+                attrs={"rows": 6, "spellcheck": "true", "maxlength": 8000}
+            ),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user or getattr(self.instance, "owner", None)
+        self.fields["cv"].queryset = CV.objects.filter(owner=self.user).order_by(
+            "-updated_at"
+        )
+        self.fields["cv"].required = False
+        self.fields["cv"].empty_label = "No CV linked"
+        self.fields["vacancy_text"].help_text = (
+            "Paste vacancy details to extract keywords and optionally draft a "
+            "tailored letter. Maximum 8,000 characters."
+        )
+        self.fields["application_name"].help_text = (
+            "Use the same label for letters that belong to one job application."
+        )
+
+    def clean_title(self):
+        return (self.cleaned_data.get("title") or "").strip() or "Untitled cover letter"
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get("status") == CoverLetter.Status.READY:
+            required_sections = ("motivation", "skills_evidence", "employer_fit")
+            for name in required_sections:
+                if not (cleaned_data.get(name) or "").strip():
+                    self.add_error(name, "Complete this section before marking the letter ready.")
+        return cleaned_data
+
+
 class CVForm(CVBaseForm, forms.ModelForm):
     """Editor form for the document shell."""
 
@@ -126,6 +193,7 @@ class CVForm(CVBaseForm, forms.ModelForm):
             "primary_color",
             "accent_color",
             "font_family",
+            "chronology",
             "summary",
         )
         widgets = {
@@ -173,6 +241,7 @@ class CVSettingsForm(CVBaseForm, forms.ModelForm):
             "primary_color",
             "accent_color",
             "font_family",
+            "chronology",
         )
         widgets = {
             "title": forms.TextInput(attrs={"autocomplete": "off"}),

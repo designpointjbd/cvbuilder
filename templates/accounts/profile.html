@@ -50,6 +50,12 @@
       </div>
 
       <div class="col-lg-8">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <p class="small text-secondary mb-1">Re-use one complete career record across all CVs.</p>
+          </div>
+          <a class="btn btn-outline-primary" href="{% url 'accounts:master_profile' %}">Open master Europass profile</a>
+        </div>
         {% include "accounts/partials/profile_form.html" %}
       </div>
     </div>

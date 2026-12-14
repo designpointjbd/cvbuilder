@@ -131,6 +131,9 @@ class BuilderPageTests(CVTestMixin, TestCase):
         self.assertContains(response, 'role="tabpanel"')
         self.assertContains(response, "Review & download")
         self.assertContains(response, "Save & continue")
+        self.assertContains(response, "Content quality review")
+        self.assertContains(response, "ATS-safe review")
+        self.assertContains(response, "vacancy-match-description")
         self.assertContains(response, "Python")
 
     def test_deep_link_activates_step(self):

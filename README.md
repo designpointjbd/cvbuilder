@@ -20,6 +20,7 @@ browser; Docker deployments also provide direct WeasyPrint downloads.
 | Log out (POST only) | `/accounts/logout/` |
 | Dashboard with profile completeness | `/accounts/dashboard/` |
 | Profile (name, phone, headline, country, photo) | `/accounts/profile/` |
+| Reusable Europass master profile | `/accounts/profile/master/` |
 | Change password | `/accounts/password/change/` |
 | Forgot password (branded HTML + text email) | `/accounts/password/reset/` |
 
@@ -48,6 +49,30 @@ browser; Docker deployments also provide direct WeasyPrint downloads.
 | Direct PDF download (Docker/WeasyPrint) | `/cvs/<id>/pdf/` |
 | Delete a CV (confirm page or modal, POST) | `/cvs/<id>/delete/` |
 | Duplicate a CV | `/cvs/<id>/duplicate/` (POST) |
+| Create a cover letter linked to a CV | `/cvs/cover-letters/new/?cv=<id>` |
+
+### Cover-letter library (`apps/cvs`)
+
+| Feature | Route |
+| --- | --- |
+| Saved cover letters with search and version groups | `/cvs/cover-letters/` |
+| Create or edit a letter | `/cvs/cover-letters/new/`, `/cvs/cover-letters/<id>/` |
+| Create an independent application version | `/cvs/cover-letters/<id>/duplicate/` (POST) |
+| A4 print preview and PDF export | `/cvs/cover-letters/<id>/print/`, `/cvs/cover-letters/<id>/pdf/` |
+
+- Letters are independent, owner-scoped documents with guided employer, role,
+  vacancy, date, subject, language, template and application-version fields.
+- Three editable sections structure motivation, relevant skills/evidence and
+  employer fit. Drafts remain separate; marking a letter ready requires all
+  three sections.
+- Vacancy text is stored with the letter and simple keywords are extracted
+  locally. The editor supports 14 document languages; optional AI drafting
+  writes the structured sections in the selected language using the linked CV.
+- AI drafting requires Premium access, configured AI and the user's existing
+  explicit data-sharing consent. The submitted CV details and vacancy text are
+  sent only when the user requests generation. AI output must be reviewed.
+- Three print styles target a single A4 page. Browser spellcheck is enabled and
+  the editor warns above 500 words; actual page fit depends on the content.
 
 - `CV` model: owner, internal title, target role, summary, template, language,
   per-document colors and font, personal details (name, email, phone, address,

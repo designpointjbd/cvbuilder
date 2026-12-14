@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}{{ letter.title }} · Cover letter{% endblock %}
+
+{% block head %}
+<style>
+  .letter-print-page { background: #f3f5f8; padding: 2rem 1rem; }
+  .letter-print-sheet {
+    --letter-blue: #003399;
+    box-sizing: border-box;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 20mm 22mm;
+    background: #fff;
+    color: #202938;
+    box-shadow: 0 0.5rem 2rem rgba(20, 35, 60, .12);
+    font: 11pt/1.48 Arial, sans-serif;
+  }
+  .letter-print-sheet h1 { color: var(--letter-blue); font-size: 19pt; margin: 0 0 .25rem; }
+  .letter-print-sender { color: #526071; font-size: 9.5pt; margin-bottom: 2rem; }
+  .letter-print-recipient { margin-bottom: 1.5rem; }
+  .letter-print-date { text-align: right; margin-bottom: 1.5rem; }
+  .letter-print-subject { font-weight: 700; margin: 1.25rem 0; }
+  .letter-print-body { white-space: pre-line; margin: 0 0 1rem; }
+  .letter-print-sheet--modern { border-top: 9px solid var(--letter-blue); }
+  .letter-print-sheet--minimal h1 { color: #202938; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    .letter-print-page { padding: 0; background: #fff; }
+    .letter-print-sheet { width: auto; min-height: 0; margin: 0; box-shadow: none; }
+    .letter-print-controls, .ep-navbar, footer, .toast-container, .ep-skip-link { display: none !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="letter-print-page">
+  {% if not pdf_mode %}
+    <div class="letter-print-controls container d-flex flex-wrap justify-content-center gap-2 mb-3">
+      <a class="btn btn-outline-secondary" href="{% url 'cvs:cover_letter_edit' letter.pk %}">Back to editor</a>
+      {% if pdf_available %}
+        <a class="btn ep-btn-primary" href="{% url 'cvs:cover_letter_pdf' letter.pk %}">Download PDF</a>
+      {% else %}
+        <button class="btn ep-btn-primary" type="button" onclick="window.print()">Print / Save as PDF</button>
+      {% endif %}
+    </div>
+  {% endif %}
+  <article class="letter-print-sheet letter-print-sheet--{{ letter.template }}" lang="{{ letter.language }}">
+    <header>
+      <h1>{{ sender_name }}</h1>
+      <div class="letter-print-sender">
+        {% if sender_email %}<div>{{ sender_email }}</div>{% endif %}
+        {% if sender_phone %}<div>{{ sender_phone }}</div>{% endif %}
+      </div>
+    </header>
+
+    <div class="letter-print-date">{{ letter.letter_date|date:"d.m.Y" }}</div>
+    <div class="letter-print-recipient">
+      {% if letter.employer %}<div>{{ letter.employer }}</div>{% endif %}
+      {% if letter.position %}<div>{{ letter.position }}</div>{% endif %}
+    </div>
+    {% if letter.subject %}<div class="letter-print-subject">{{ letter.subject }}</div>{% endif %}
+
+    <p>{{ letter.greeting }}</p>
+    {% if letter.motivation %}<p class="letter-print-body">{{ letter.motivation }}</p>{% endif %}
+    {% if letter.skills_evidence %}<p class="letter-print-body">{{ letter.skills_evidence }}</p>{% endif %}
+    {% if letter.employer_fit %}<p class="letter-print-body">{{ letter.employer_fit }}</p>{% endif %}
+    <p>{{ letter.closing }}</p>
+    <p>{{ sender_name }}</p>
+  </article>
+</section>
+{% endblock %}

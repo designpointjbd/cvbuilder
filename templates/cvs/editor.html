@@ -28,6 +28,7 @@
         </p>
       </div>
       <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="{% url 'cvs:cover_letter_new' %}?cv={{ cv.pk }}">Write cover letter</a>
         <a class="btn btn-outline-secondary" href="{% url 'cvs:print' cv.pk %}"
            target="_blank" rel="noopener">Download PDF</a>
         <button type="submit" form="cv-form" class="btn ep-btn-primary px-4">

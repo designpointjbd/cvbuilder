@@ -160,6 +160,23 @@
       });
   }
 
+  function initTextQuality(root) {
+    root.querySelectorAll("textarea").forEach(function (textarea) {
+      if (!textarea.hasAttribute("spellcheck")) textarea.setAttribute("spellcheck", "true");
+      textarea.setAttribute("lang", document.documentElement.lang || "en");
+    });
+
+    root.querySelectorAll("textarea[name='responsibilities']").forEach(function (textarea) {
+      if (textarea.dataset.qualityPrompt === "1") return;
+      textarea.dataset.qualityPrompt = "1";
+      var help = document.createElement("p");
+      help.className = "form-text small ep-content-prompt";
+      help.textContent =
+        "Use a strong action verb and measurable evidence: “Created a dashboard that cut reporting time by 30%.”";
+      textarea.insertAdjacentElement("afterend", help);
+    });
+  }
+
   function initCvEditor() {
     if (!document.getElementById("cv-preview")) return;
 
@@ -269,6 +286,88 @@
     } else {
       delete elt.dataset.state;
     }
+  }
+
+  function initApplicationOrdering(root) {
+    root.querySelectorAll("[data-section-order-list]").forEach(function (list) {
+      if (list.dataset.bound === "1") return;
+      list.dataset.bound = "1";
+      var dragged = null;
+
+      list.querySelectorAll("[data-section-id]").forEach(function (item) {
+        item.addEventListener("dragstart", function () {
+          dragged = item;
+          item.classList.add("is-dragging");
+        });
+        item.addEventListener("dragend", function () {
+          item.classList.remove("is-dragging");
+          dragged = null;
+          var form = list.closest("form");
+          var order = Array.prototype.map.call(
+            list.querySelectorAll("[data-section-id]"),
+            function (entry) { return entry.dataset.sectionId; }
+          );
+          var field = form && form.querySelector("[name='section_order']");
+          if (field) field.value = order.join(",");
+        });
+        item.addEventListener("dragover", function (event) {
+          if (!dragged || dragged === item) return;
+          event.preventDefault();
+          var rect = item.getBoundingClientRect();
+          var before = event.clientY < rect.top + rect.height / 2;
+          list.insertBefore(dragged, before ? item : item.nextSibling);
+        });
+      });
+    });
+
+    root.querySelectorAll(".ep-entry-list").forEach(function (list) {
+      if (list.dataset.orderBound === "1") return;
+      list.dataset.orderBound = "1";
+      var dragged = null;
+
+      list.querySelectorAll("[data-entry-id]").forEach(function (item) {
+        item.addEventListener("dragstart", function () {
+          dragged = item;
+          item.classList.add("is-dragging");
+        });
+        item.addEventListener("dragend", function () {
+          item.classList.remove("is-dragging");
+          var ids = Array.prototype.map.call(
+            list.querySelectorAll("[data-entry-id]"),
+            function (entry) { return entry.dataset.entryId; }
+          );
+          var section = item.dataset.entrySection;
+          var action = document.querySelector(
+            '[data-builder-panel="' + section + '"] form[action*="application-settings"]'
+          );
+          var url = action ? action.action : null;
+          var builder = document.querySelector("[data-builder]");
+          var cvPreview = builder && builder.querySelector("[data-preview-card]");
+          if (!section || !ids.length) return;
+          var pageUrl = window.location.pathname;
+          var parts = pageUrl.split("/").filter(Boolean);
+          var pk = parts[1];
+          var postUrl = "/cvs/" + pk + "/application-settings/";
+          var formData = new FormData();
+          formData.append("action", "entry_order");
+          formData.append("section", section);
+          formData.append("order", ids.join(","));
+          fetch(postUrl, {
+            method: "POST",
+            body: formData,
+            headers: { "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value }
+          }).catch(function () {});
+          dragged = null;
+        });
+        item.addEventListener("dragover", function (event) {
+          if (!dragged || dragged === item) return;
+          event.preventDefault();
+          var rect = item.getBoundingClientRect();
+          var before = event.clientY < rect.top + rect.height / 2;
+          list.insertBefore(dragged, before ? item : item.nextSibling);
+        });
+      });
+    });
   }
 
   function initBuilderAutosave() {
@@ -386,6 +485,8 @@
       initAvatarPreview(target);
       initAlerts(target);
       initCvDelete(target);
+      initApplicationOrdering(target);
+      initTextQuality(target);
     });
 
     document.body.addEventListener("cv-updated", refreshCvPreview);
@@ -399,6 +500,8 @@
     initAlerts(root);
     initCvDelete(root);
     initBuilder(root);
+    initApplicationOrdering(root);
+    initTextQuality(root);
     initCvPrint(root);
   }
 

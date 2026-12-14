@@ -44,11 +44,28 @@
 {% if items %}
   <ul class="list-unstyled mb-0 ep-entry-list">
     {% for item in items %}
-      <li class="ep-entry d-flex gap-3">
+      <li class="ep-entry d-flex gap-3" draggable="{% if builder_mode %}true{% else %}false{% endif %}"
+          data-entry-id="{{ item.pk }}" data-entry-section="{{ spec.slug }}">
+        {% if builder_mode %}
+          <span class="ep-drag-handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
+        {% endif %}
         <div class="flex-grow-1 min-w-0">
           {% include spec.item_template %}
         </div>
         <div class="d-flex gap-1 flex-shrink-0 align-items-start">
+          {% if builder_mode %}
+            <form method="post" action="{% url 'cvs:entry_settings' cv.pk spec.slug item.pk %}"
+                  hx-post="{% url 'cvs:entry_settings' cv.pk spec.slug item.pk %}"
+                  hx-target="#builder-save-status" hx-swap="outerHTML">
+              {% csrf_token %}
+              <label class="ep-entry-toggle" title="Include this entry in the CV">
+                <input type="checkbox" name="included" value="on"
+                       {% if item.is_included %}checked{% endif %}
+                       onchange="this.form.requestSubmit()">
+                Include
+              </label>
+            </form>
+          {% endif %}
           <a class="btn btn-outline-secondary btn-sm"
              href="{% url 'cvs:section_edit' cv.pk spec.slug item.pk %}"
              {% if not standalone %}

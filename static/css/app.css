@@ -810,6 +810,30 @@ a:hover { text-decoration: underline; }
 /* --------------------------------------------------------------------------
    Live CV builder (Module 5)
    -------------------------------------------------------------------------- */
+.ep-master-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 42px;
+  padding: .55rem .7rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--ep-muted);
+  font-size: .84rem;
+  font-weight: 600;
+}
+.ep-master-nav-link:hover {
+  background: var(--ep-soft);
+  color: var(--ep-blue);
+  text-decoration: none;
+}
+.ep-master-nav-link.is-active {
+  border-color: color-mix(in srgb, var(--ep-blue) 18%, white);
+  background: #eef3ff;
+  color: var(--ep-blue);
+}
+
 .ep-builder-steps {
   display: flex;
   overflow-x: auto;
@@ -854,6 +878,47 @@ a:hover { text-decoration: underline; }
 .ep-builder-step:focus-visible {
   outline: 3px solid rgba(0, 51, 153, .22);
   outline-offset: 2px;
+}
+
+.ep-drag-handle {
+  color: #94a3b8;
+  cursor: grab;
+  user-select: none;
+  letter-spacing: -0.15em;
+  line-height: 1;
+}
+.ep-drag-handle:active { cursor: grabbing; }
+.ep-entry-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .45rem;
+  border: 1px solid var(--ep-line);
+  border-radius: 8px;
+  font-size: .72rem;
+  color: var(--ep-muted);
+  white-space: nowrap;
+}
+.ep-section-order-list {
+  display: grid;
+  gap: .4rem;
+}
+.ep-section-order-item {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--ep-line);
+  border-radius: 9px;
+  background: #fff;
+  cursor: grab;
+}
+.ep-section-order-item.is-dragging { opacity: .45; }
+.ep-content-prompt {
+  margin-top: .4rem;
+  color: #64748b;
+  border-left: 3px solid var(--ep-yellow);
+  padding-left: .6rem;
 }
 
 .ep-builder-step.is-upcoming {
@@ -1023,6 +1088,8 @@ a:hover { text-decoration: underline; }
 
 .cv-print-content {
   padding-top: 3mm;
+  display: flex;
+  flex-direction: column;
 }
 
 .cv-print-section {

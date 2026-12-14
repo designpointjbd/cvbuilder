@@ -6,6 +6,7 @@ from .models import (
     CV,
     CVTemplate,
     CVLanguage,
+    CoverLetter,
     Education,
     Project,
     Reference,
@@ -49,6 +50,16 @@ class CVAdmin(admin.ModelAdmin):
         ("Presentation", {"fields": ("template", "language")}),
         ("Metadata", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
+
+
+@admin.register(CoverLetter)
+class CoverLetterAdmin(admin.ModelAdmin):
+    list_display = ("title", "owner", "employer", "position", "status", "updated_at")
+    list_filter = ("status", "language", "template", "created_at")
+    search_fields = ("title", "application_name", "employer", "position", "owner__email")
+    readonly_fields = ("keywords", "created_at", "updated_at")
+    autocomplete_fields = ("owner", "cv")
+    list_select_related = ("owner", "cv")
 
 
 class SectionAdmin(admin.ModelAdmin):

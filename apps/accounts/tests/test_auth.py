@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
@@ -10,6 +11,11 @@ from django.utils.http import urlsafe_base64_encode
 
 from django.contrib.auth.tokens import default_token_generator
 from apps.core.models import UserActivity
+from apps.accounts.models import (
+    MasterProfile,
+    ProfileEducation,
+    ProfileWorkExperience,
+)
 
 User = get_user_model()
 
@@ -277,3 +283,111 @@ class PasswordTests(AuthTestCase):
         )
         response = self.client.get(url, follow=True)
         self.assertContains(response, "This link is no longer valid", status_code=200)
+
+
+class MasterProfileTests(AuthTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = self.create_user()
+        self.client.force_login(self.user)
+
+    def test_master_profile_page_saves_reusable_details(self):
+        response = self.client.post(
+            reverse("accounts:master_profile"),
+            {
+                "action": "save_profile",
+                "about_me": "Experienced software engineer.",
+                "career_interests": "Backend engineering",
+                "nationality": "DE",
+                "birthplace": "Berlin",
+                "address": "Berlin, Germany",
+                "work_authorization": "EU citizen",
+                "website": "https://example.com",
+                "linkedin_url": "",
+                "github_url": "https://github.com/example",
+                "driving_licences": "Category B",
+                "hobbies": "Cycling",
+            },
+        )
+
+        self.assertRedirects(response, reverse("accounts:master_profile"))
+        profile = MasterProfile.objects.get(user=self.user)
+        self.assertEqual(profile.about_me, "Experienced software engineer.")
+        self.assertEqual(profile.nationality, "DE")
+
+    def test_master_profile_adds_reusable_work_and_education(self):
+        profile = MasterProfile.objects.create(user=self.user)
+        response = self.client.post(
+            reverse("accounts:master_profile"),
+            {
+                "action": "add",
+                "section": "work",
+                "designation": "Backend Developer",
+                "company": "Example GmbH",
+                "location": "Berlin",
+                "start_date": "2022-01-01",
+                "end_date": "",
+                "is_current": "on",
+                "responsibilities": "Built APIs.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            ProfileWorkExperience.objects.filter(
+                profile=profile,
+                designation="Backend Developer",
+            ).exists()
+        )
+
+        response = self.client.post(
+            reverse("accounts:master_profile"),
+            {
+                "action": "add",
+                "section": "education",
+                "degree": "BSc Computer Science",
+                "institution": "TU Berlin",
+                "location": "Berlin",
+                "start_date": "2018-10-01",
+                "end_date": "2021-07-01",
+                "grade": "2.1",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            ProfileEducation.objects.filter(
+                profile=profile,
+                degree="BSc Computer Science",
+            ).exists()
+        )
+
+    def test_new_cv_prefills_from_master_profile(self):
+        from apps.cvs.models import CV
+
+        profile = MasterProfile.objects.create(
+            user=self.user,
+            about_me="Reusable summary.",
+            address="Berlin",
+        )
+        ProfileWorkExperience.objects.create(
+            profile=profile,
+            designation="Engineer",
+            company="Example",
+            start_date=date(2020, 1, 1),
+            is_current=True,
+        )
+
+        response = self.client.post(
+            reverse("cvs:builder_new"),
+            {
+                "title": "Engineer CV",
+                "target_role": "Backend Engineer",
+                "template": "europass",
+                "language": "en",
+            },
+        )
+
+        cv = CV.objects.get(owner=self.user)
+        self.assertEqual(cv.summary, "Reusable summary.")
+        self.assertEqual(cv.address, "Berlin")
+        self.assertTrue(cv.experiences.filter(designation="Engineer").exists())

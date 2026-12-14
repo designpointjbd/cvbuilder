@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Cover letters · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="ep-pill">Application documents</span>
+        <h1 class="h2 fw-bold mt-2 mb-1">Cover-letter library</h1>
+        <p class="text-secondary mb-0">
+          {% if total %}
+            {{ total }} saved letter{{ total|pluralize }}. Drafts and versions stay separate from your CVs.
+          {% else %}
+            Create formal, job-specific letters and keep every application version in one place.
+          {% endif %}
+        </p>
+      </div>
+      <a class="btn ep-btn-primary px-4" href="{% url 'cvs:cover_letter_new' %}">New cover letter</a>
+    </div>
+
+    <form method="get" class="card ep-card border-0 mb-4">
+      <div class="card-body d-flex flex-wrap gap-2">
+        <label class="visually-hidden" for="letter-search">Search cover letters</label>
+        <input class="form-control flex-grow-1" type="search" id="letter-search" name="q"
+               value="{{ q }}" placeholder="Search title, employer or position">
+        <button class="btn btn-outline-secondary" type="submit">Search</button>
+        {% if q %}<a class="btn btn-link" href="{% url 'cvs:cover_letter_list' %}">Clear</a>{% endif %}
+      </div>
+    </form>
+
+    {% if letters %}
+      <div class="row g-3">
+        {% for letter in letters %}
+          <div class="col-12 col-lg-6">
+            <article class="card ep-card border-0 h-100">
+              <div class="card-body p-4">
+                <div class="d-flex justify-content-between gap-3">
+                  <div class="min-w-0">
+                    <span class="badge {% if letter.status == 'ready' %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+                      {{ letter.get_status_display }}
+                    </span>
+                    <h2 class="h5 fw-bold mt-2 mb-1 text-break">
+                      <a class="text-decoration-none" href="{% url 'cvs:cover_letter_edit' letter.pk %}">{{ letter.title }}</a>
+                    </h2>
+                    <p class="text-secondary mb-1">
+                      {% if letter.position %}{{ letter.position }}{% else %}Position not set{% endif %}
+                      {% if letter.employer %} · {{ letter.employer }}{% endif %}
+                    </p>
+                    {% if letter.application_name %}
+                      <p class="small text-secondary mb-0">
+                        {{ letter.application_name }} · {{ letter.version_count }} version{{ letter.version_count|pluralize }}
+                      </p>
+                    {% endif %}
+                  </div>
+                  <span class="small text-secondary text-nowrap">{{ letter.updated_at|date:"j M Y" }}</span>
+                </div>
+                {% if letter.keywords %}
+                  <div class="mt-3 d-flex flex-wrap gap-1" aria-label="Extracted vacancy keywords">
+                    {% for keyword in letter.keywords|slice:":5" %}
+                      <span class="badge rounded-pill text-bg-light border">{{ keyword }}</span>
+                    {% endfor %}
+                    {% if letter.keywords|length > 5 %}
+                      <span class="badge rounded-pill text-bg-light border">+{{ letter.keywords|length|add:"-5" }}</span>
+                    {% endif %}
+                  </div>
+                {% endif %}
+                <div class="d-flex gap-2 mt-3">
+                  <a class="btn btn-sm btn-outline-primary" href="{% url 'cvs:cover_letter_edit' letter.pk %}">Edit</a>
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'cvs:cover_letter_print' letter.pk %}">Preview / print</a>
+                  <form method="post" action="{% url 'cvs:cover_letter_duplicate' letter.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-secondary" type="submit">New version</button>
+                  </form>
+                  <form method="post" action="{% url 'cvs:cover_letter_delete' letter.pk %}"
+                        onsubmit="return confirm('Delete this cover letter? This cannot be undone.');">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                  </form>
+                </div>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+      {% if page_obj.has_other_pages %}
+        <nav class="mt-4" aria-label="Cover-letter pages">
+          <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+              <li class="page-item"><a class="page-link" href="?q={{ q|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a></li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+            {% if page_obj.has_next %}
+              <li class="page-item"><a class="page-link" href="?q={{ q|urlencode }}&page={{ page_obj.next_page_number }}">Next</a></li>
+            {% endif %}
+          </ul>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="card ep-card border-0 text-center p-5">
+        <div class="card-body">
+          <h2 class="h4 fw-bold">{% if q %}No matching letters{% else %}Your letter library is ready{% endif %}</h2>
+          <p class="text-secondary">Each letter is its own document, so you can tailor, save and export applications independently.</p>
+          {% if q %}
+            <a class="btn btn-outline-secondary" href="{% url 'cvs:cover_letter_list' %}">Clear search</a>
+          {% else %}
+            <a class="btn ep-btn-primary" href="{% url 'cvs:cover_letter_new' %}">Create your first cover letter</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

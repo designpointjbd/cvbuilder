@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -9,7 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpRequest, HttpResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -26,21 +27,37 @@ from apps.core.models import AISettings, UserActivity
 from .ai import (
     MAX_JOB_DESCRIPTION_LENGTH,
     ats_readiness,
+    extract_job_keywords,
     generate_cover_letter,
+    generate_cover_letter_sections,
     generate_summary,
     review_ats,
     suggest_improvements,
+    vacancy_match,
 )
 from .forms import (
     CVCreateForm,
     CVForm,
     CVSettingsForm,
     CVSummaryForm,
+    CoverLetterForm,
     PersonalDetailsForm,
 )
-from .models import CV, CVTemplate
+from .models import (
+    AdditionalEntry,
+    CV,
+    CVLanguage,
+    Certification,
+    CoverLetter,
+    Education,
+    Project,
+    Reference,
+    Skill,
+    WorkExperience,
+    CVTemplate,
+)
 from .sections import editor_sections, get_section, section_items
-from .services import cv_queryset, duplicate_cv
+from .services import cv_queryset, duplicate_cv, sync_profile_to_cv
 
 PAGE_SIZE = 12
 SORT_OPTIONS = {
@@ -228,6 +245,10 @@ def cv_create(request: HttpRequest) -> HttpResponse:
         cv.owner = request.user
         cv.prefill_from_owner()
         cv.save()
+        from apps.accounts.models import MasterProfile
+        master_profile = MasterProfile.objects.filter(user=request.user).first()
+        if master_profile:
+            sync_profile_to_cv(master_profile, cv)
         record_user_activity(request.user, UserActivity.Event.CV_CREATED, cv=cv)
         messages.success(request, f"“{cv.title}” is ready to edit.")
         if is_htmx(request):
@@ -252,7 +273,7 @@ def cv_editor(request: HttpRequest, pk: int) -> HttpResponse:
 
     if request.method == "POST":
         form_data = request.POST.copy()
-        for field_name in ("primary_color", "accent_color", "font_family"):
+        for field_name in ("primary_color", "accent_color", "font_family", "chronology"):
             form_data.setdefault(field_name, getattr(cv, field_name))
         form = CVForm(form_data, request.FILES, instance=cv, user=request.user)
         if form.is_valid():
@@ -312,6 +333,16 @@ def _builder_step(value: str | None) -> str:
 
 def _builder_context(cv: CV, active_step: str = "basics") -> dict:
     sections = {section["spec"].slug: section for section in editor_sections(cv)}
+    role_text = cv.target_role.lower()
+    recommendations = []
+    if any(word in role_text for word in ("developer", "engineer", "technical", "it")):
+        recommendations = ["experience", "skills", "projects", "education", "languages"]
+    elif any(word in role_text for word in ("manager", "director", "lead")):
+        recommendations = ["experience", "education", "skills", "projects", "languages"]
+    elif any(word in role_text for word in ("finance", "account", "analyst")):
+        recommendations = ["experience", "education", "skills", "certifications", "languages"]
+    else:
+        recommendations = ["experience", "education", "skills", "languages", "projects"]
     step_complete = {
         "basics": bool(cv.title.strip() and cv.target_role.strip()),
         "personal": bool(
@@ -329,6 +360,23 @@ def _builder_context(cv: CV, active_step: str = "basics") -> dict:
     return {
         "cv": cv,
         "active_step": active_step,
+        "recommended_sections": recommendations,
+        "section_order": (
+            cv.section_order
+            if cv.section_order
+            else [
+                "profile",
+                "experience",
+                "education",
+                "skills",
+                "languages",
+                "projects",
+                "certifications",
+                "references",
+                "additional",
+            ]
+        ),
+        "hidden_sections": set(cv.hidden_sections or []),
         "steps": [
             {
                 "slug": slug,
@@ -347,6 +395,8 @@ def _builder_context(cv: CV, active_step: str = "basics") -> dict:
         "missing_items": cv.missing_items,
         "ai_configured": AISettings.load().is_configured,
         "ai_access": has_premium_access(cv.owner),
+        "estimated_pages": cv.estimated_pages,
+        "page_warning": cv.page_warning,
         **_template_render_context(cv, cv.owner),
     }
 
@@ -378,6 +428,10 @@ def builder_new(request: HttpRequest) -> HttpResponse:
         cv.owner = request.user
         cv.prefill_from_owner()
         cv.save()
+        from apps.accounts.models import MasterProfile
+        master_profile = MasterProfile.objects.filter(user=request.user).first()
+        if master_profile:
+            sync_profile_to_cv(master_profile, cv)
         record_user_activity(request.user, UserActivity.Event.CV_CREATED, cv=cv)
         messages.success(
             request, f"“{cv.title}” is ready — the builder saves your changes automatically."
@@ -444,6 +498,25 @@ def set_ai_mode(request: HttpRequest, pk: int) -> HttpResponse:
         return HttpResponse("Unknown AI mode.", status=400)
 
     return _summary_step_response(request, cv)
+
+
+@login_required
+@require_POST
+def vacancy_match_view(request: HttpRequest, pk: int) -> HttpResponse:
+    cv = _owned_cv(request, pk)
+    job_description = (request.POST.get("job_description") or "").strip()
+    if len(job_description) > MAX_JOB_DESCRIPTION_LENGTH:
+        return render(
+            request,
+            "cvs/partials/vacancy_match.html",
+            {"error": f"Keep the job description to {MAX_JOB_DESCRIPTION_LENGTH} characters or fewer."},
+        )
+    result = vacancy_match(cv, job_description)
+    return render(
+        request,
+        "cvs/partials/vacancy_match.html",
+        {"match": result},
+    )
 
 
 @login_required
@@ -539,6 +612,52 @@ def builder_status(request: HttpRequest, pk: int) -> HttpResponse:
             "status_label": cv.status_label,
         },
     )
+
+
+@login_required
+@require_POST
+def application_settings(request: HttpRequest, pk: int) -> HttpResponse:
+    cv = _owned_cv(request, pk)
+    action = (request.POST.get("action") or "").strip()
+
+    if action == "sections":
+        raw_order = request.POST.get("section_order") or ""
+        raw_hidden = request.POST.get("hidden_sections") or ""
+        cv.section_order = [value for value in raw_order.split(",") if value]
+        cv.hidden_sections = [value for value in raw_hidden.split(",") if value]
+    elif action == "entry_order":
+        section = (request.POST.get("section") or "").strip()
+        spec = _section_or_404(section)
+        raw_order = request.POST.get("order") or ""
+        order = [int(value) for value in raw_order.split(",") if value.isdigit()]
+        for sort_order, item_id in enumerate(order):
+            spec.model.objects.filter(cv=cv, pk=item_id).update(sort_order=sort_order)
+    elif action == "recommend":
+        role = (request.POST.get("role") or cv.target_role).strip()
+        cv.target_role = role
+        cv.save(update_fields=("target_role", "updated_at"))
+    else:
+        raise Http404("Unknown application settings action")
+
+    cv.save(update_fields=("section_order", "hidden_sections", "updated_at")) if action == "sections" else None
+    record_user_activity(request.user, UserActivity.Event.CV_UPDATED, cv=cv)
+    response = render(request, "cvs/partials/save_status.html", {"saved": True})
+    response["HX-Trigger-After-Settle"] = "cv-updated"
+    return response
+
+
+@login_required
+@require_POST
+def entry_settings(request: HttpRequest, pk: int, section: str, item_id: int) -> HttpResponse:
+    cv = _owned_cv(request, pk)
+    spec = _section_or_404(section)
+    item = get_object_or_404(spec.model, cv=cv, pk=item_id)
+    item.is_included = (request.POST.get("included") or "").lower() in {"1", "true", "on", "yes"}
+    item.save(update_fields=("is_included", "updated_at"))
+    record_user_activity(request.user, UserActivity.Event.CV_UPDATED, cv=cv)
+    response = render(request, "cvs/partials/save_status.html", {"saved": True})
+    response["HX-Trigger-After-Settle"] = "cv-updated"
+    return response
 
 
 @login_required
@@ -652,10 +771,25 @@ def cv_print(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 def _cv_for_print(request: HttpRequest, pk: int) -> CV:
-    return get_object_or_404(
-        cv_queryset(request.user)
-        .select_related("owner")
-        .prefetch_related(
+    cv_querysetset = cv_queryset(request.user).select_related("owner")
+    if cv_querysetset.filter(pk=pk).exists():
+        cv = cv_querysetset.get(pk=pk)
+    else:
+        raise Http404
+
+    if cv.chronology == CV.SectionChronology.CUSTOM:
+        cv = cv_querysetset.prefetch_related(
+            Prefetch("experiences", queryset=WorkExperience.objects.order_by("sort_order", "-start_date")),
+            Prefetch("education", queryset=Education.objects.order_by("sort_order", "-start_date")),
+            Prefetch("skills", queryset=Skill.objects.order_by("sort_order", "category", "name")),
+            Prefetch("cv_languages", queryset=CVLanguage.objects.order_by("sort_order", "name")),
+            Prefetch("projects", queryset=Project.objects.order_by("sort_order", "-start_date")),
+            Prefetch("certifications", queryset=Certification.objects.order_by("sort_order", "-issue_date")),
+            Prefetch("references", queryset=Reference.objects.order_by("sort_order", "name")),
+            Prefetch("additional", queryset=AdditionalEntry.objects.order_by("sort_order", "category")),
+        ).get(pk=pk)
+    else:
+        cv = cv_querysetset.prefetch_related(
             "experiences",
             "education",
             "skills",
@@ -664,9 +798,8 @@ def _cv_for_print(request: HttpRequest, pk: int) -> CV:
             "certifications",
             "references",
             "additional",
-        ),
-        pk=pk,
-    )
+        ).get(pk=pk)
+    return cv
 
 
 def _weasyprint_components():
@@ -677,11 +810,12 @@ def _weasyprint_components():
     return HTML, default_url_fetcher
 
 
-@login_required
-@require_GET
-def cv_pdf(request: HttpRequest, pk: int) -> HttpResponse:
-    """Download a print-quality PDF when WeasyPrint's native libraries exist."""
-    cv = _cv_for_print(request, pk)
+def _pdf_response(
+    request: HttpRequest,
+    template_name: str,
+    context: dict[str, object],
+    filename: str,
+) -> HttpResponse:
     weasyprint = _weasyprint_components()
     if weasyprint is None:
         return HttpResponse(
@@ -689,9 +823,7 @@ def cv_pdf(request: HttpRequest, pk: int) -> HttpResponse:
             status=503,
             content_type="text/plain; charset=utf-8",
         )
-
     html_class, default_url_fetcher = weasyprint
-
     static_prefix = urlsplit(settings.STATIC_URL).path
 
     def fetch_pdf_resource(url: str):
@@ -703,7 +835,25 @@ def cv_pdf(request: HttpRequest, pk: int) -> HttpResponse:
                 return default_url_fetcher(Path(local_path).as_uri())
         return default_url_fetcher(url)
 
-    html = render(
+    html = render(request, template_name, context).content.decode()
+    pdf = html_class(
+        string=html,
+        base_url=request.build_absolute_uri("/"),
+        media_type="print",
+        url_fetcher=fetch_pdf_resource,
+    ).write_pdf()
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}.pdf"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_GET
+def cv_pdf(request: HttpRequest, pk: int) -> HttpResponse:
+    """Download a print-quality PDF when WeasyPrint's native libraries exist."""
+    cv = _cv_for_print(request, pk)
+    response = _pdf_response(
         request,
         "cvs/print.html",
         {
@@ -712,18 +862,10 @@ def cv_pdf(request: HttpRequest, pk: int) -> HttpResponse:
             "pdf_mode": True,
             **_template_render_context(cv, request.user),
         },
-    ).content.decode()
-    pdf = html_class(
-        string=html,
-        base_url=request.build_absolute_uri("/"),
-        media_type="print",
-        url_fetcher=fetch_pdf_resource,
-    ).write_pdf()
-    record_user_activity(request.user, UserActivity.Event.CV_EXPORTED, cv=cv)
-    filename = slugify(cv.title) or f"cv-{cv.pk}"
-    response = HttpResponse(pdf, content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{filename}.pdf"'
-    response["Cache-Control"] = "private, no-store"
+        slugify(cv.title) or f"cv-{cv.pk}",
+    )
+    if response.status_code == 200:
+        record_user_activity(request.user, UserActivity.Event.CV_EXPORTED, cv=cv)
     return response
 
 
@@ -867,3 +1009,326 @@ def cv_duplicate(request: HttpRequest, pk: int) -> HttpResponse:
     if is_htmx(request):
         return htmx_redirect(reverse("cvs:list"))
     return redirect("cvs:list")
+
+
+# ---------------------------------------------------------------------------
+# Separate cover-letter library and documents
+# ---------------------------------------------------------------------------
+
+
+def _owned_cover_letter(request: HttpRequest, pk: int) -> CoverLetter:
+    return get_object_or_404(
+        CoverLetter.objects.select_related("cv", "owner").filter(owner=request.user),
+        pk=pk,
+    )
+
+
+def _cover_letter_context(letter: CoverLetter, form: CoverLetterForm) -> dict:
+    config = AISettings.load()
+    word_count = sum(
+        len(str(form[name].value() or "").split())
+        for name in ("motivation", "skills_evidence", "employer_fit")
+    )
+    can_generate = (
+        letter.cv_id is not None
+        and bool(letter.vacancy_text.strip())
+        and has_premium_access(letter.owner)
+        and letter.owner.ai_mode
+        and letter.owner.ai_data_sharing_consent_at is not None
+        and config.is_configured
+    )
+    return {
+        "letter": letter,
+        "form": form,
+        "can_generate": can_generate,
+        "word_count": word_count,
+        "one_page_warning": word_count > 500,
+    }
+
+
+@login_required
+def cover_letter_list(request: HttpRequest) -> HttpResponse:
+    letters = CoverLetter.objects.filter(owner=request.user).select_related("cv")
+    query = (request.GET.get("q") or "").strip()
+    if query:
+        letters = letters.filter(
+            Q(title__icontains=query)
+            | Q(application_name__icontains=query)
+            | Q(employer__icontains=query)
+            | Q(position__icontains=query)
+            | Q(subject__icontains=query)
+        )
+    total = letters.count()
+    page_obj = Paginator(letters, PAGE_SIZE).get_page(request.GET.get("page"))
+    application_names = {
+        letter.application_name
+        for letter in page_obj.object_list
+        if letter.application_name
+    }
+    version_counts = {
+        row["application_name"]: row["total"]
+        for row in CoverLetter.objects.filter(
+            owner=request.user, application_name__in=application_names
+        )
+        .values("application_name")
+        .annotate(total=Count("pk"))
+    }
+    for letter in page_obj.object_list:
+        letter.version_count = version_counts.get(letter.application_name, 1)
+    return render(
+        request,
+        "cvs/cover_letter_list.html",
+        {
+            "letters": page_obj.object_list,
+            "page_obj": page_obj,
+            "total": total,
+            "q": query,
+            "version_counts": version_counts,
+        },
+    )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def cover_letter_new(request: HttpRequest) -> HttpResponse:
+    initial = {}
+    if request.method == "GET":
+        cv_id = request.GET.get("cv")
+        valid_cv_id = None
+        if cv_id and cv_id.isascii() and cv_id.isdecimal() and len(cv_id) <= 19:
+            candidate_cv_id = int(cv_id)
+            if 0 < candidate_cv_id <= 9_223_372_036_854_775_807:
+                valid_cv_id = candidate_cv_id
+        linked_cv = (
+            CV.objects.filter(owner=request.user, pk=valid_cv_id).first()
+            if valid_cv_id
+            else None
+        )
+        if linked_cv:
+            initial.update(cv=linked_cv, language=linked_cv.language)
+
+    if request.method == "POST":
+        form = CoverLetterForm(request.POST, user=request.user)
+        if form.is_valid():
+            letter = form.save(commit=False)
+            letter.owner = request.user
+            letter.keywords = extract_job_keywords(letter.vacancy_text)
+            letter.save()
+            messages.success(request, "Your cover-letter draft has been saved.")
+            return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    else:
+        form = CoverLetterForm(user=request.user, initial=initial)
+    return render(
+        request,
+        "cvs/cover_letter_edit.html",
+        _cover_letter_context(CoverLetter(owner=request.user), form),
+    )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def cover_letter_edit(request: HttpRequest, pk: int) -> HttpResponse:
+    letter = _owned_cover_letter(request, pk)
+    if request.method == "POST":
+        form = CoverLetterForm(request.POST, instance=letter, user=request.user)
+        if form.is_valid():
+            letter = form.save(commit=False)
+            letter.keywords = extract_job_keywords(letter.vacancy_text)
+            letter.save()
+            messages.success(request, "Your cover letter has been saved.")
+            return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    else:
+        form = CoverLetterForm(instance=letter, user=request.user)
+    return render(
+        request,
+        "cvs/cover_letter_edit.html",
+        _cover_letter_context(letter, form),
+    )
+
+
+@login_required
+@require_POST
+def cover_letter_generate(request: HttpRequest, pk: int) -> HttpResponse:
+    letter = _owned_cover_letter(request, pk)
+    if not has_premium_access(request.user):
+        messages.error(request, "AI cover-letter drafting requires an active Premium subscription.")
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    if not request.user.ai_mode or not request.user.ai_data_sharing_consent_at:
+        messages.error(
+            request,
+            (
+                "Enable AI mode and accept its data-sharing notice in your CV "
+                "builder before generating a letter."
+            ),
+        )
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    if not letter.cv_id:
+        messages.error(request, "Link a CV to this letter before requesting an AI draft.")
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    if not letter.vacancy_text.strip():
+        messages.error(request, "Add vacancy text before requesting a tailored draft.")
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    if len(letter.vacancy_text) > MAX_JOB_DESCRIPTION_LENGTH:
+        messages.error(
+            request,
+            f"Keep the vacancy text to {MAX_JOB_DESCRIPTION_LENGTH} characters or fewer.",
+        )
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+
+    config = AISettings.load()
+    if not config.is_configured:
+        messages.error(request, "AI assistance is not configured right now.")
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    cv = get_object_or_404(CV.objects.filter(owner=request.user), pk=letter.cv_id)
+    try:
+        sections = generate_cover_letter_sections(
+            cv,
+            config,
+            job_description=letter.vacancy_text,
+            employer=letter.employer,
+            position=letter.position,
+            language=letter.language,
+        )
+    except AIQuotaExhausted:
+        request.user.ai_mode = False
+        request.user.save(update_fields=("ai_mode",))
+        messages.warning(
+            request,
+            (
+                "The AI provider quota is exhausted. You have been switched to "
+                "manual mode; your saved letter was not changed."
+            ),
+        )
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    except AIRateLimited:
+        messages.warning(
+            request,
+            (
+                "The AI provider is rate-limiting this request. Your saved "
+                "letter was not changed; try again shortly."
+            ),
+        )
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+    except AIServiceError as error:
+        messages.error(request, f"{error} Your saved letter was not changed.")
+        return redirect("cvs:cover_letter_edit", pk=letter.pk)
+
+    letter.motivation = sections["motivation"]
+    letter.skills_evidence = sections["skills_evidence"]
+    letter.employer_fit = sections["employer_fit"]
+    letter.status = CoverLetter.Status.DRAFT
+    letter.save(
+        update_fields=(
+            "motivation",
+            "skills_evidence",
+            "employer_fit",
+            "status",
+            "updated_at",
+        )
+    )
+    messages.success(
+        request,
+        "AI draft saved. Review every claim and edit the sections before sending.",
+    )
+    return redirect("cvs:cover_letter_edit", pk=letter.pk)
+
+
+@login_required
+@require_POST
+def cover_letter_duplicate(request: HttpRequest, pk: int) -> HttpResponse:
+    original = _owned_cover_letter(request, pk)
+    if not original.application_name:
+        original.application_name = original.title
+        original.save(update_fields=("application_name", "updated_at"))
+    application_name = original.application_name
+    version = (
+        CoverLetter.objects.filter(
+            owner=request.user, application_name=application_name
+        ).count()
+        + 1
+    )
+    duplicate_fields = {
+        field.name: getattr(original, field.name)
+        for field in CoverLetter._meta.concrete_fields
+        if field.name
+        not in {
+            "id",
+            "owner",
+            "created_at",
+            "updated_at",
+            "title",
+            "status",
+            "application_name",
+        }
+    }
+    letter = CoverLetter.objects.create(
+        owner=request.user,
+        title=f"{original.title[:95]} (version {version})",
+        application_name=application_name,
+        status=CoverLetter.Status.DRAFT,
+        **duplicate_fields,
+    )
+    messages.success(request, f"Version {version} was created as a separate draft.")
+    return redirect("cvs:cover_letter_edit", pk=letter.pk)
+
+
+@login_required
+@require_POST
+def cover_letter_delete(request: HttpRequest, pk: int) -> HttpResponse:
+    letter = _owned_cover_letter(request, pk)
+    title = letter.title
+    letter.delete()
+    messages.success(request, f"“{title}” was deleted.")
+    return redirect("cvs:cover_letter_list")
+
+
+@login_required
+@require_GET
+def cover_letter_print(request: HttpRequest, pk: int) -> HttpResponse:
+    letter = _owned_cover_letter(request, pk)
+    return render(
+        request,
+        "cvs/cover_letter_print.html",
+        {
+            "letter": letter,
+            "pdf_available": _weasyprint_components() is not None,
+            "sender_name": (
+                letter.cv.display_name
+                if letter.cv_id
+                else request.user.get_full_name() or request.user.email
+            ),
+            "sender_email": letter.cv.contact_email if letter.cv_id else request.user.email,
+            "sender_phone": (
+                letter.cv.contact_phone
+                if letter.cv_id
+                else getattr(request.user, "phone", "")
+            ),
+        },
+    )
+
+
+@login_required
+@require_GET
+def cover_letter_pdf(request: HttpRequest, pk: int) -> HttpResponse:
+    letter = _owned_cover_letter(request, pk)
+    return _pdf_response(
+        request,
+        "cvs/cover_letter_print.html",
+        {
+            "letter": letter,
+            "pdf_available": False,
+            "pdf_mode": True,
+            "sender_name": (
+                letter.cv.display_name
+                if letter.cv_id
+                else request.user.get_full_name() or request.user.email
+            ),
+            "sender_email": letter.cv.contact_email if letter.cv_id else request.user.email,
+            "sender_phone": (
+                letter.cv.contact_phone
+                if letter.cv_id
+                else getattr(request.user, "phone", "")
+            ),
+        },
+        slugify(letter.title) or f"cover-letter-{letter.pk}",
+    )

@@ -16,7 +16,127 @@ from django.utils.safestring import mark_safe
 
 from apps.core.forms import BootstrapMixin
 
-from .models import User
+from .models import (
+    MasterProfile,
+    ProfileAdditionalEntry,
+    ProfileCertification,
+    ProfileEducation,
+    ProfileLanguage,
+    ProfileProject,
+    ProfileSkill,
+    ProfileWorkExperience,
+    User,
+)
+
+
+PROFILE_DATE_WIDGET = forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})
+
+
+class MasterProfileForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = MasterProfile
+        fields = (
+            "about_me",
+            "career_interests",
+            "nationality",
+            "birthplace",
+            "address",
+            "work_authorization",
+            "website",
+            "linkedin_url",
+            "github_url",
+            "driving_licences",
+            "hobbies",
+        )
+        widgets = {
+            "about_me": forms.Textarea(attrs={"rows": 5}),
+            "career_interests": forms.Textarea(attrs={"rows": 3}),
+            "address": forms.Textarea(attrs={"rows": 3}),
+            "hobbies": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_about_me(self) -> str:
+        return (self.cleaned_data.get("about_me") or "").strip()
+
+    def clean_career_interests(self) -> str:
+        return (self.cleaned_data.get("career_interests") or "").strip()
+
+
+class ProfileWorkExperienceForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileWorkExperience
+        fields = (
+            "designation",
+            "company",
+            "location",
+            "start_date",
+            "end_date",
+            "is_current",
+            "responsibilities",
+        )
+        widgets = {
+            "start_date": PROFILE_DATE_WIDGET,
+            "end_date": PROFILE_DATE_WIDGET,
+            "responsibilities": forms.Textarea(attrs={"rows": 5}),
+        }
+
+
+class ProfileEducationForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileEducation
+        fields = (
+            "degree",
+            "institution",
+            "location",
+            "start_date",
+            "end_date",
+            "is_current",
+            "grade",
+        )
+        widgets = {
+            "start_date": PROFILE_DATE_WIDGET,
+            "end_date": PROFILE_DATE_WIDGET,
+        }
+
+
+class ProfileSkillForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileSkill
+        fields = ("name", "category", "level")
+
+
+class ProfileLanguageForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileLanguage
+        fields = ("name", "level", "certificate")
+
+
+class ProfileProjectForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileProject
+        fields = ("title", "description", "url", "start_date", "end_date")
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 5}),
+            "start_date": PROFILE_DATE_WIDGET,
+            "end_date": PROFILE_DATE_WIDGET,
+        }
+
+
+class ProfileCertificationForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileCertification
+        fields = ("name", "issuer", "issue_date", "url")
+        widgets = {"issue_date": PROFILE_DATE_WIDGET}
+
+
+class ProfileAdditionalEntryForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ProfileAdditionalEntry
+        fields = ("category", "title", "description", "date", "url")
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 4}),
+            "date": PROFILE_DATE_WIDGET,
+        }
 
 
 class SignUpForm(BootstrapMixin, UserCreationForm):

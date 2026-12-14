@@ -6,9 +6,10 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpResponseRedirect
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from django.views.generic import FormView, UpdateView
 
@@ -20,13 +21,31 @@ from apps.cvs.services import dashboard_context
 from . import throttle
 from .forms import (
     LoginForm,
+    MasterProfileForm,
     ProfileForm,
+    ProfileAdditionalEntryForm,
+    ProfileCertificationForm,
+    ProfileEducationForm,
+    ProfileLanguageForm,
+    ProfileProjectForm,
+    ProfileSkillForm,
+    ProfileWorkExperienceForm,
     SignUpForm,
     StyledPasswordChangeForm,
     StyledPasswordResetForm,
     StyledSetPasswordForm,
 )
-from .models import User
+from .models import (
+    MasterProfile,
+    ProfileAdditionalEntry,
+    ProfileCertification,
+    ProfileEducation,
+    ProfileLanguage,
+    ProfileProject,
+    ProfileSkill,
+    ProfileWorkExperience,
+    User,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +168,118 @@ class ProfileView(LoginRequiredMixin, UpdateView):
         if is_htmx(self.request):
             return htmx_redirect(self.get_success_url())
         return response
+
+
+MASTER_PROFILE_SECTIONS = {
+    "work": (ProfileWorkExperience, ProfileWorkExperienceForm, "Work experience"),
+    "education": (ProfileEducation, ProfileEducationForm, "Education"),
+    "skills": (ProfileSkill, ProfileSkillForm, "Skills"),
+    "languages": (ProfileLanguage, ProfileLanguageForm, "Languages"),
+    "projects": (ProfileProject, ProfileProjectForm, "Projects"),
+    "certifications": (ProfileCertification, ProfileCertificationForm, "Certifications"),
+    "additional": (
+        ProfileAdditionalEntry,
+        ProfileAdditionalEntryForm,
+        "Publications, conferences, courses & more",
+    ),
+}
+
+
+@login_required
+@require_POST
+def sync_master_profile(request):
+    """Copy reusable profile data into CVs that do not yet contain that section."""
+    from apps.cvs.models import CV
+    from apps.cvs.services import sync_profile_to_cv
+
+    profile = MasterProfile.objects.filter(user=request.user).first()
+    if profile is None:
+        messages.warning(request, "Create your master profile before importing it.")
+        return redirect("accounts:master_profile")
+
+    cv_id = (request.POST.get("cv") or "").strip()
+    if cv_id:
+        cv = get_object_or_404(CV, pk=cv_id, owner=request.user)
+        sync_profile_to_cv(profile, cv)
+        messages.success(request, f'Master profile imported into “{cv.title}”.')
+    else:
+        cvs = CV.objects.filter(owner=request.user)
+        count = 0
+        for cv in cvs:
+            sync_profile_to_cv(profile, cv)
+            count += 1
+        if count:
+            messages.success(
+                request,
+                f"Master profile imported into {count} CV{'' if count == 1 else 's'}.",
+            )
+        else:
+            messages.info(request, "Create a CV before importing your master profile.")
+    return redirect("accounts:master_profile")
+
+
+@login_required
+def master_profile(request):
+    profile, _ = MasterProfile.objects.get_or_create(user=request.user)
+    profile_form = MasterProfileForm(
+        request.POST if request.POST.get("action") == "save_profile" else None,
+        instance=profile,
+    )
+
+    if (
+        request.method == "POST"
+        and request.POST.get("action") == "save_profile"
+        and profile_form.is_valid()
+    ):
+        profile_form.save()
+        messages.success(request, "Master profile saved.")
+        return redirect("accounts:master_profile")
+
+    entry_form = None
+    section = (request.POST.get("section") or request.GET.get("section") or "").strip()
+    if request.method == "POST" and section:
+        spec = MASTER_PROFILE_SECTIONS.get(section)
+        if spec is not None:
+            model, form_class, _label = spec
+            if request.POST.get("action") == "delete":
+                item = get_object_or_404(model, pk=request.POST.get("item"), profile=profile)
+                item.delete()
+                messages.success(request, "Master profile entry removed.")
+                return redirect(f"{reverse('accounts:master_profile')}?section={section}")
+            entry_form = form_class(request.POST)
+            if entry_form.is_valid():
+                item = entry_form.save(commit=False)
+                item.profile = profile
+                item.save()
+                messages.success(request, "Master profile entry added.")
+                return redirect(f"{reverse('accounts:master_profile')}?section={section}")
+
+    if section not in MASTER_PROFILE_SECTIONS:
+        section = "work"
+    model, form_class, section_label = MASTER_PROFILE_SECTIONS[section]
+    if entry_form is None:
+        entry_form = form_class()
+
+    from apps.cvs.models import CV
+
+    context = {
+        "profile": profile,
+        "profile_form": profile_form,
+        "section": section,
+        "section_label": section_label,
+        "entry_form": entry_form,
+        "section_items": model.objects.filter(profile=profile),
+        "sections": [
+            {
+                "slug": slug,
+                "label": label,
+                "count": section_model.objects.filter(profile=profile).count(),
+            }
+            for slug, (section_model, _form, label) in MASTER_PROFILE_SECTIONS.items()
+        ],
+        "user_cvs": CV.objects.filter(owner=request.user).order_by("-updated_at"),
+    }
+    return render(request, "accounts/master_profile.html", context)
 
 
 # ---------------------------------------------------------------------------

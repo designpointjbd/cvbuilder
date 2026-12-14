@@ -90,6 +90,10 @@ def duplicate_cv(cv: CV) -> CV:
         primary_color=cv.primary_color,
         accent_color=cv.accent_color,
         font_family=cv.font_family,
+        chronology=cv.chronology,
+        section_order=list(cv.section_order or []),
+        hidden_sections=list(cv.hidden_sections or []),
+        excluded_entries=dict(cv.excluded_entries or {}),
         first_name=cv.first_name,
         last_name=cv.last_name,
         email=cv.email,
@@ -100,3 +104,119 @@ def duplicate_cv(cv: CV) -> CV:
     clone.save()
     _copy_sections(cv, clone)
     return clone
+
+
+def sync_profile_to_cv(profile, cv: CV) -> None:
+    """Import reusable master-profile data without replacing existing CV content."""
+    if not cv.first_name:
+        cv.first_name = profile.user.first_name
+    if not cv.last_name:
+        cv.last_name = profile.user.last_name
+    if not cv.email:
+        cv.email = profile.user.email
+    if not cv.phone:
+        cv.phone = profile.user.phone
+    if not cv.address:
+        cv.address = profile.address
+    if not cv.summary:
+        cv.summary = profile.about_me
+    cv.save(
+        update_fields=(
+            "first_name",
+            "last_name",
+            "email",
+            "phone",
+            "address",
+            "summary",
+            "updated_at",
+        )
+    )
+
+    if not cv.experiences.exists():
+        for item in profile.work_experiences.all():
+            models.WorkExperience.objects.create(
+                cv=cv,
+                company=item.company,
+                designation=item.designation,
+                location=item.location,
+                start_date=item.start_date,
+                end_date=None if item.is_current else item.end_date,
+                is_current=item.is_current,
+                responsibilities=item.responsibilities,
+            )
+
+    if not cv.education.exists():
+        for item in profile.education.all():
+            models.Education.objects.create(
+                cv=cv,
+                degree=item.degree,
+                institution=item.institution,
+                location=item.location,
+                start_date=item.start_date or cv.owner.date_joined.date(),
+                end_date=None if item.is_current else item.end_date,
+                is_current=item.is_current,
+                grade=item.grade,
+            )
+
+    if not cv.skills.exists():
+        for item in profile.skills.all():
+            models.Skill.objects.create(
+                cv=cv,
+                name=item.name,
+                category=item.category,
+                level=item.level,
+            )
+
+    if not cv.cv_languages.exists():
+        for item in profile.languages.all():
+            models.CVLanguage.objects.create(
+                cv=cv,
+                name=item.name,
+                level=item.level,
+                certificate=item.certificate,
+            )
+
+    if not cv.projects.exists():
+        for item in profile.projects.all():
+            models.Project.objects.create(
+                cv=cv,
+                title=item.title,
+                description=item.description,
+                url=item.url,
+                start_date=item.start_date,
+                end_date=item.end_date,
+            )
+
+    if not cv.certifications.exists():
+        for item in profile.certifications.all():
+            models.Certification.objects.create(
+                cv=cv,
+                name=item.name,
+                issuer=item.issuer,
+                issue_date=item.issue_date,
+                url=item.url,
+            )
+
+    if not cv.additional.exists():
+        category_map = {
+            "publication": "achievement",
+            "conference": "achievement",
+            "course": "achievement",
+            "volunteering": "achievement",
+            "membership": "achievement",
+            "honour": "award",
+            "interest": "interest",
+        }
+        for item in profile.additional_entries.all():
+            description = item.description
+            if item.date:
+                date_label = item.date.strftime("%d %b %Y")
+                description = f"{description}\nDate: {date_label}".strip()
+            if item.url:
+                description = f"{description}\nLink: {item.url}".strip()
+            models.AdditionalEntry.objects.create(
+                cv=cv,
+                category=category_map.get(item.category, "achievement"),
+                title=item.title,
+                description=description,
+            )

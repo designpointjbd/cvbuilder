@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}{% if letter.pk %}Edit {{ letter.title }}{% else %}New cover letter{% endif %} · {{ brand.site_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <a class="small text-decoration-none" href="{% url 'cvs:cover_letter_list' %}">← Cover-letter library</a>
+        <h1 class="h2 fw-bold mt-2 mb-1">{% if letter.pk %}{{ letter.title }}{% else %}Create a cover letter{% endif %}</h1>
+        <p class="text-secondary mb-0">A separate, editable document for one job application. Save any time and keep multiple versions.</p>
+      </div>
+      {% if letter.pk %}
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-outline-secondary" href="{% url 'cvs:cover_letter_print' letter.pk %}">Preview / print</a>
+          <form method="post" action="{% url 'cvs:cover_letter_duplicate' letter.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-outline-primary" type="submit">Create version</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <form method="post" class="row g-4">
+      {% csrf_token %}
+      <div class="col-12 col-xl-8">
+        <div class="card ep-card border-0 mb-4">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Application details</h2>
+            <div class="row">
+              <div class="col-md-6">{% include "partials/field.html" with field=form.title %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.application_name %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.employer %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.position %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.vacancy_reference %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.vacancy_url %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.letter_date %}</div>
+              <div class="col-md-6">{% include "partials/field.html" with field=form.subject %}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card ep-card border-0 mb-4">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-1">Letter sections</h2>
+            <p class="small text-secondary mb-3">Keep the tone formal, specific and evidence-based. Browser spellcheck is enabled; review its suggestions before sending.</p>
+            {% include "partials/field.html" with field=form.motivation %}
+            {% include "partials/field.html" with field=form.skills_evidence %}
+            {% include "partials/field.html" with field=form.employer_fit %}
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+              <span class="badge text-bg-light border">{{ word_count }} words</span>
+              {% if one_page_warning %}
+                <span class="small text-warning-emphasis">Above the 500-word one-page target; tighten the text and check the print preview.</span>
+              {% else %}
+                <span class="small text-secondary">Aim for about 250–400 words to keep the printed letter to one page.</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="card ep-card border-0">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-1">Vacancy details</h2>
+            <p class="small text-secondary">Text stays in your letter document. Keywords are extracted locally from this text.</p>
+            {% include "partials/field.html" with field=form.vacancy_text %}
+            {% if letter.keywords %}
+              <div class="d-flex flex-wrap gap-2" aria-label="Extracted job keywords">
+                {% for keyword in letter.keywords %}
+                  <span class="badge rounded-pill text-bg-light border">{{ keyword }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <aside class="col-12 col-xl-4">
+        <div class="card ep-card border-0 mb-4">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Document settings</h2>
+            {% include "partials/field.html" with field=form.cv %}
+            {% include "partials/field.html" with field=form.language %}
+            {% include "partials/field.html" with field=form.template %}
+            {% include "partials/field.html" with field=form.status %}
+            <button class="btn ep-btn-primary w-100" type="submit">Save letter</button>
+          </div>
+        </div>
+      </aside>
+    </form>
+
+    {% if letter.pk %}
+    <div class="row g-4 mt-0">
+      <aside class="col-12 col-xl-4 ms-xl-auto">
+        <div class="card ep-card border-0">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold">AI-tailored draft</h2>
+            {% if can_generate and letter.pk %}
+              <p class="small text-secondary">
+                Uses selected CV details and vacancy text to draft the three sections in {{ letter.get_language_display }}.
+                Save your changes first. Review every claim; this may replace your current section text.
+              </p>
+              <form method="post" action="{% url 'cvs:cover_letter_generate' letter.pk %}"
+                    onsubmit="return confirm('Replace the three letter sections with a new AI draft?');">
+                {% csrf_token %}
+                <button class="btn btn-outline-primary w-100" type="submit">Replace sections with AI draft</button>
+              </form>
+              <p class="small text-secondary mt-3 mb-0">
+                Your existing AI consent covers selected CV details and vacancy text. Do not include sensitive information.
+                See the <a href="{% url 'core:privacy' %}" target="_blank" rel="noopener">privacy policy</a>.
+              </p>
+            {% else %}
+              <p class="small text-secondary mb-2">
+                AI drafting is optional. It requires a linked CV, vacancy text, Premium access, configured AI, and accepted data-sharing consent.
+              </p>
+              {% if letter.cv_id %}
+                <a class="small" href="{% url 'cvs:builder' letter.cv_id %}?step=summary">Review AI mode and consent in the linked CV</a>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+
+        <form method="post" action="{% url 'cvs:cover_letter_delete' letter.pk %}" class="mt-3"
+              onsubmit="return confirm('Delete this cover letter? This cannot be undone.');">
+          {% csrf_token %}
+          <button class="btn btn-outline-danger w-100" type="submit">Delete letter</button>
+        </form>
+      </aside>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
