@@ -7,8 +7,8 @@
           <img src="{% static 'img/logo-mark.svg' %}" alt="" width="32" height="32" class="bg-white rounded-2 p-1">
           <span class="fw-bold fs-5 text-white">{{ brand.site_name|default:"Europass CV Builder" }}</span>
         </div>
-        <p class="text-secondary-emphasis mb-3">{{ brand.tagline }}</p>
-        {% if brand.footer_text %}<p class="small text-secondary-emphasis mb-0">{{ brand.footer_text }}</p>{% endif %}
+        <p class="mb-3 text-white-75">{{ brand.tagline }}</p>
+        {% if brand.footer_text %}<p class="small mb-0 text-white-75">{{ brand.footer_text }}</p>{% endif %}
       </div>
 
       <div class="col-6 col-lg-2">
@@ -45,7 +45,7 @@
             <li class="mb-2"><a href="tel:{{ brand.contact_phone }}">{{ brand.contact_phone }}</a></li>
           {% endif %}
           {% if brand.contact_address %}
-            <li class="mb-2 text-secondary-emphasis">{{ brand.contact_address }}</li>
+            <li class="mb-2 text-white-75">{{ brand.contact_address }}</li>
           {% endif %}
         </ul>
         {% if brand.has_social_links %}
@@ -59,7 +59,7 @@
     </div>
 
     <hr class="border-secondary-subtle my-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 small text-secondary-emphasis">
+    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 small text-white-75">
       <span>&copy; {% now "Y" %} {{ brand.site_name|default:"Europass CV Builder" }}. All rights reserved.</span>
       <span>Built for job seekers across Europe.</span>
     </div>

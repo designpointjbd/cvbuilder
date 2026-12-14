@@ -416,16 +416,26 @@ a:hover { text-decoration: underline; }
    -------------------------------------------------------------------------- */
 .ep-footer {
   background: #0b1220;
-  color: #c7d2e5;
+  color: #e8edf5;
 }
-.ep-footer a { color: #c7d2e5; }
+.ep-footer a { color: #e8edf5; }
 .ep-footer a:hover { color: #fff; }
+.ep-footer .text-white-50 { color: #f1f5f9 !important; }
+.ep-footer p,
+.ep-footer li,
+.ep-footer .text-secondary-emphasis,
+.ep-footer .text-white-75 {
+  color: #f1f5f9 !important;
+}
+.ep-footer .small {
+  color: #eef2f7 !important;
+}
 .ep-footer-heading {
   font-size: .76rem;
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: #7f8ba3;
+  color: #ffffff;
   margin-bottom: 1rem;
 }
 .ep-social {
