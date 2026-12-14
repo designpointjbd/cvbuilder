@@ -136,6 +136,120 @@
   </div>
 </section>
 
+{% if cv_templates %}
+<section class="py-5 py-lg-6 ep-template-showcase" aria-labelledby="template-showcase-heading">
+  <div class="container">
+    <div class="row align-items-end g-4 mb-4 mb-lg-5">
+      <div class="col-lg-7">
+        <span class="ep-pill">Professional templates</span>
+        <h2 class="h1 fw-bold mt-3 mb-3" id="template-showcase-heading">Pick a template. Make it yours.</h2>
+        <p class="text-secondary mb-0 ep-max-70">
+          Choose a clean, recruiter-friendly CV layout, tailor it for every role, and prepare a matching cover letter for each application.
+        </p>
+      </div>
+      <div class="col-lg-5 text-lg-end">
+        <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+          {% if user.is_authenticated %}
+            <a class="btn ep-btn-primary px-4" href="{% url 'cvs:builder_new' %}">Build my CV</a>
+            <a class="btn btn-outline-primary px-4" href="{% url 'cvs:cover_letter_list' %}">Write a cover letter</a>
+          {% else %}
+            <a class="btn ep-btn-primary px-4" href="{% url 'accounts:signup' %}">Sign up to build</a>
+            <a class="btn btn-outline-primary px-4" href="{% url 'accounts:login' %}">Sign in</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ep-template-marquee" data-template-marquee>
+    <div class="ep-template-marquee-track">
+      {% for template in cv_templates %}
+        <article class="ep-showcase-card">
+          <div class="ep-showcase-preview">
+            {% if template.preview_image %}
+              <img src="{{ template.preview_image.url }}" alt="{{ template.name }} CV template preview" loading="lazy" class="ep-showcase-preview-img">
+            {% else %}
+              <div class="ep-showcase-fallback">
+                <div class="ep-showcase-fallback-top">
+                  <span class="ep-showcase-fallback-mark"></span>
+                  <span class="ep-showcase-fallback-lines">
+                    <span></span><span></span>
+                  </span>
+                </div>
+                <div class="ep-showcase-fallback-body">
+                  <span class="ep-showcase-fallback-side"></span>
+                  <span class="ep-showcase-fallback-main">
+                    <span></span><span></span><span></span><span></span>
+                  </span>
+                </div>
+                <span class="ep-showcase-fallback-name">{{ template.name }}</span>
+              </div>
+            {% endif %}
+          </div>
+          <div class="ep-showcase-meta">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+              <div>
+                <h3 class="h6 fw-bold mb-1">{{ template.name }}</h3>
+                <p class="small text-secondary mb-0">{{ template.description|default:"Professional layout ready for your details." }}</p>
+              </div>
+              {% if template.is_premium %}
+                <span class="badge text-bg-warning-subtle text-warning-emphasis border">Premium</span>
+              {% else %}
+                <span class="badge text-bg-success-subtle text-success-emphasis border">Free</span>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+      {% for template in cv_templates %}
+        <article class="ep-showcase-card" aria-hidden="true">
+          <div class="ep-showcase-preview">
+            {% if template.preview_image %}
+              <img src="{{ template.preview_image.url }}" alt="" loading="lazy" class="ep-showcase-preview-img">
+            {% else %}
+              <div class="ep-showcase-fallback">
+                <div class="ep-showcase-fallback-top">
+                  <span class="ep-showcase-fallback-mark"></span>
+                  <span class="ep-showcase-fallback-lines">
+                    <span></span><span></span>
+                  </span>
+                </div>
+                <div class="ep-showcase-fallback-body">
+                  <span class="ep-showcase-fallback-side"></span>
+                  <span class="ep-showcase-fallback-main">
+                    <span></span><span></span><span></span><span></span>
+                  </span>
+                </div>
+                <span class="ep-showcase-fallback-name">{{ template.name }}</span>
+              </div>
+            {% endif %}
+          </div>
+          <div class="ep-showcase-meta">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+              <div>
+                <div class="h6 fw-bold mb-1">{{ template.name }}</div>
+                <p class="small text-secondary mb-0">{{ template.description|default:"Professional layout ready for your details." }}</p>
+              </div>
+              {% if template.is_premium %}
+                <span class="badge text-bg-warning-subtle text-warning-emphasis border">Premium</span>
+              {% else %}
+                <span class="badge text-bg-success-subtle text-success-emphasis border">Free</span>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="container mt-4">
+    <p class="small text-secondary mb-0">
+      <span class="fw-semibold text-dark">Tip:</span> Start with a reusable profile, then create tailored CVs and matching cover letters for each application.
+    </p>
+  </div>
+</section>
+{% endif %}
+
 <section class="pb-5">
   <div class="container">
     <div class="ep-cta p-4 p-lg-5">

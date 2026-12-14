@@ -27,6 +27,7 @@ def _published_blocks(
 
 def home(request):
     page = _published_page(SitePage.Slug.HOME)
+    templates = list(CVTemplate.objects.filter(is_active=True).order_by("name"))
     return render(
         request,
         "core/home.html",
@@ -34,6 +35,7 @@ def home(request):
             "page": page,
             "features": _published_blocks(page, SitePageBlock.Type.FEATURE),
             "steps": _published_blocks(page, SitePageBlock.Type.STEP),
+            "cv_templates": templates,
         },
     )
 
