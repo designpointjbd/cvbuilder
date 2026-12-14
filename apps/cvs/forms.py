@@ -462,7 +462,7 @@ class ReferenceForm(BootstrapMixin, forms.ModelForm):
         model = Reference
         fields = ("name", "job_title", "company", "email", "phone", "relationship")
         widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "Jane Doe"}),
+            "name": forms.TextInput(attrs={"placeholder": "Full name"}),
             "job_title": forms.TextInput(attrs={"placeholder": "Engineering Manager"}),
             "company": forms.TextInput(attrs={"placeholder": "Acme GmbH"}),
             "email": forms.EmailInput(attrs={"placeholder": "jane@example.com"}),

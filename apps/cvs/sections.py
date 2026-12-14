@@ -110,10 +110,10 @@ SECTIONS: dict[str, SectionSpec] = {
             model=models.AdditionalEntry,
             form=forms.AdditionalEntryForm,
             title="Additional information",
-            description="Awards, interests and achievements that do not fit elsewhere.",
+            description="Publications, courses, volunteering, memberships, honours and interests.",
             icon="🏅",
             add_label="Add entry",
-            empty="No awards or interests yet — keep this section short and relevant.",
+            empty="No additional entries yet — keep this section relevant to the role.",
             item_template="cvs/partials/items/additional.html",
         ),
     )

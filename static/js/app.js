@@ -177,6 +177,78 @@
     });
   }
 
+  function initCoverLetterProofreading(root) {
+    root.querySelectorAll("[data-cover-letter-proofread]").forEach(function (button) {
+      if (button.dataset.proofreadBound === "1") return;
+      button.dataset.proofreadBound = "1";
+      button.addEventListener("click", function () {
+        var form = button.closest("form");
+        var results = form && form.querySelector("[data-proofreading-results]");
+        var csrfInput = form && form.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (!form || !results || !csrfInput) return;
+
+        var labels = {
+          motivation: "Motivation",
+          skills_evidence: "Skills and evidence",
+          employer_fit: "Employer fit"
+        };
+        var body = new URLSearchParams();
+        body.set("csrfmiddlewaretoken", csrfInput.value);
+        ["motivation", "skills_evidence", "employer_fit"].forEach(function (name) {
+          var field = form.querySelector('[name="' + name + '"]');
+          body.set(name, field ? field.value : "");
+        });
+
+        var originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = "Checking text…";
+        results.hidden = false;
+        results.classList.remove("text-danger");
+        results.textContent = "Sending only these section texts for proofreading…";
+
+        window.fetch(button.dataset.url, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+            "X-CSRFToken": csrfInput.value
+          },
+          body: body.toString()
+        }).then(function (response) {
+          return response.json().then(function (payload) {
+            if (!response.ok) throw new Error(payload.error || "Proofreading failed.");
+            results.textContent = "";
+            if (!payload.suggestions.length) {
+              results.textContent = "No clear corrections found. Review the letter manually as well.";
+              return;
+            }
+
+            var list = document.createElement("ul");
+            list.className = "mb-0 ps-3";
+            payload.suggestions.forEach(function (suggestion) {
+              var item = document.createElement("li");
+              var section = document.createElement("strong");
+              section.textContent = labels[suggestion.section] || "Section";
+              var detail = document.createElement("span");
+              detail.textContent =
+                ": " + suggestion.issue + " Suggested change: " + suggestion.suggestion;
+              item.appendChild(section);
+              item.appendChild(detail);
+              list.appendChild(item);
+            });
+            results.appendChild(list);
+          });
+        }).catch(function (error) {
+          results.classList.add("text-danger");
+          results.textContent = error.message || "Proofreading failed. Please try again.";
+        }).finally(function () {
+          button.disabled = false;
+          button.textContent = originalText;
+        });
+      });
+    });
+  }
+
   function initCvEditor() {
     if (!document.getElementById("cv-preview")) return;
 
@@ -487,6 +559,7 @@
       initCvDelete(target);
       initApplicationOrdering(target);
       initTextQuality(target);
+      initCoverLetterProofreading(target);
     });
 
     document.body.addEventListener("cv-updated", refreshCvPreview);
@@ -502,6 +575,7 @@
     initBuilder(root);
     initApplicationOrdering(root);
     initTextQuality(root);
+    initCoverLetterProofreading(root);
     initCvPrint(root);
   }
 

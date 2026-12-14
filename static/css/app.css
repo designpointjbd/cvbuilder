@@ -7,7 +7,7 @@
   --ep-blue: #003399;
   --ep-yellow: #ffcc00;
   --ep-ink: #0f172a;
-  --ep-muted: #5b6577;
+  --ep-muted: #4b5565;
   --ep-line: #e5e9f2;
   --ep-soft: #f4f6fb;
   --ep-radius: 18px;
@@ -16,6 +16,7 @@
   --ep-shadow-sm: 0 10px 30px -20px rgba(15, 23, 42, 0.35);
   --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --bs-body-color: var(--ep-ink);
+  --bs-secondary-color: #4b5565;
   --bs-link-color: var(--ep-blue);
   --bs-link-hover-color: color-mix(in srgb, var(--ep-blue) 82%, black);
 }
@@ -647,7 +648,7 @@ a:hover { text-decoration: underline; }
 }
 .ep-skel { height: 5px; border-radius: 99px; background: #e8ecf6; margin-bottom: 5px; }
 .ep-skel.thin { height: 4px; background: #f0f3fa; }
-.ep-cv-preview-hint { font-size: .62rem; color: #94a3b8; font-style: italic; margin-top: .15rem; }
+.ep-cv-preview-hint { font-size: .62rem; color: #64748b; font-style: italic; margin-top: .15rem; }
 .ep-cv-preview-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
 .ep-cv-preview-chips span {
   display: block;
@@ -881,7 +882,7 @@ a:hover { text-decoration: underline; }
 }
 
 .ep-drag-handle {
-  color: #94a3b8;
+  color: #64748b;
   cursor: grab;
   user-select: none;
   letter-spacing: -0.15em;
@@ -1340,6 +1341,7 @@ a:hover { text-decoration: underline; }
   .ep-navbar,
   footer,
   .cv-print-controls,
+  .cv-premium-notice,
   .toast-container,
   .ep-skip-link {
     display: none !important;
@@ -1360,9 +1362,15 @@ a:hover { text-decoration: underline; }
     box-shadow: none;
   }
 
-  .cv-print-section {
-    break-inside: auto;
-    page-break-inside: auto;
+  .cv-print-section > h2 {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+
+  .cv-print-entry,
+  .cv-print-header {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
   }
 
   a {

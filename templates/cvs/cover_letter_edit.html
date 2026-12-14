@@ -13,7 +13,7 @@
       </div>
       {% if letter.pk %}
         <div class="d-flex flex-wrap gap-2">
-          <a class="btn btn-outline-secondary" href="{% url 'cvs:cover_letter_print' letter.pk %}">Preview / print</a>
+          <a class="btn btn-outline-secondary" href="{% url 'cvs:cover_letter_print' letter.pk %}">Preview / measure pages</a>
           <form method="post" action="{% url 'cvs:cover_letter_duplicate' letter.pk %}">
             {% csrf_token %}
             <button class="btn btn-outline-primary" type="submit">Create version</button>
@@ -54,12 +54,28 @@
             {% include "partials/field.html" with field=form.employer_fit %}
             <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
               <span class="badge text-bg-light border">{{ word_count }} words</span>
-              {% if one_page_warning %}
-                <span class="small text-warning-emphasis">Above the 500-word one-page target; tighten the text and check the print preview.</span>
-              {% else %}
-                <span class="small text-secondary">Aim for about 250–400 words to keep the printed letter to one page.</span>
-              {% endif %}
+              <span class="small text-secondary">Word count is a guide, not a page-fit test. Check the preview for the measured PDF page count when available.</span>
             </div>
+            {% if letter.pk %}
+              <div class="border rounded-3 p-3 mt-3">
+                <h3 class="h6 fw-bold mb-1">Proofreading suggestions</h3>
+                <p class="small text-secondary mb-2">
+                  AI proofreading checks spelling, grammar, punctuation and clarity. It sends only these three section texts to the configured AI provider; suggestions never change your letter. Review each suggestion because AI can miss context.
+                </p>
+                {% if can_proofread %}
+                  <button class="btn btn-sm btn-outline-primary" type="button"
+                          data-cover-letter-proofread
+                          data-url="{% url 'cvs:cover_letter_proofread' letter.pk %}">
+                    Check grammar and spelling
+                  </button>
+                {% else %}
+                  <p class="small text-secondary mb-0">
+                    Available with Premium, configured AI, AI mode and accepted data-sharing consent.
+                  </p>
+                {% endif %}
+                <div class="small mt-3" data-proofreading-results role="status" aria-live="polite" hidden></div>
+              </div>
+            {% endif %}
           </div>
         </div>
 

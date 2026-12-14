@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load cv_presentation %}
 
-{% block title %}{{ cv.display_name }} — CV{% endblock %}
-{% block meta_description %}Print-ready CV for {{ cv.display_name }}.{% endblock %}
+{% block title %}{{ cv.display_name }} - CV{% endblock %}
+{% block meta_description %}Print-ready CV preview for {{ cv.display_name }}.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock %}
 
 {% block content %}
 <section class="cv-print-page py-4 py-lg-5" data-cv-print {% if not pdf_mode %}data-auto-print{% endif %}>
@@ -23,6 +24,13 @@
       </div>
     </div>
   </div>
+  <p class="container cv-print-controls small text-center text-secondary mb-3" role="status">
+    {% if pdf_available and pdf_page_count %}
+      <strong>Measured generated PDF:</strong> {{ pdf_page_count }} A4 page{{ pdf_page_count|pluralize }}.
+    {% else %}
+      Exact PDF page measurement is unavailable here; browser print pagination may vary with browser and print settings.
+    {% endif %}
+  </p>
 
   <article class="cv-print-sheet cv-print-{{ preview_template|default:cv.template }} cv-font-{{ cv.font_family }}"
            style="--cv-primary: {{ cv.primary_color }}; --cv-accent: {{ cv.accent_color }};">
@@ -185,20 +193,20 @@
         {% endif %}
       {% endif %}
 
-      {% if cv.additional.all %}
+      {% if additional_sections %}
         {% if "additional" not in cv.hidden_sections %}
-        <section class="cv-print-section cv-print-additional" style="order: {{ cv|cv_section_order:'additional' }};">
-          <h2>{{ cv.language|cv_label:"additional" }}</h2>
-          {% for item in cv.additional.all %}
-            {% if item.is_included %}
+          {% for section in additional_sections %}
+        <section class="cv-print-section cv-print-additional cv-print-additional-{{ section.slug }}" style="order: {{ cv|cv_section_order:'additional' }};">
+          <h2>{{ section.label|cv_translate:cv.language }}</h2>
+          {% for item in section.items %}
             <article class="cv-print-entry">
-              <h3>{{ item.title }} <span class="cv-print-category">{{ item.get_category_display|cv_translate:cv.language }}</span></h3>
+              <h3>{{ item.title }}</h3>
               {% if item.description %}<p class="cv-print-preserve">{{ item.description }}</p>{% endif %}
             </article>
-            {% endif %}
           {% endfor %}
         </section>
-        {% endif %}
+          {% endfor %}
+          {% endif %}
       {% endif %}
 
       {% if cv.references.all %}

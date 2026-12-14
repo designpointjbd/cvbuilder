@@ -12,9 +12,11 @@
     </button>
   {% elif download %}
     <div class="d-flex flex-wrap gap-2">
-      <a class="btn ep-btn-primary" href="{% url 'cvs:print' cv.pk %}" target="_blank" rel="noopener">
-        Download PDF
-      </a>
+      {% if pdf_available %}
+        <a class="btn ep-btn-primary" href="{% url 'cvs:pdf' cv.pk %}">Download PDF</a>
+      {% else %}
+        <a class="btn ep-btn-primary" href="{% url 'cvs:print' cv.pk %}" target="_blank" rel="noopener">Print / Save as PDF</a>
+      {% endif %}
       <a class="btn btn-outline-secondary" href="{% url 'cvs:editor' cv.pk %}">
         Open full editor
       </a>

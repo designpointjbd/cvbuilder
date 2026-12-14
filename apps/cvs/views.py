@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
-from django.http import HttpRequest, HttpResponse, Http404
+from django.http import HttpRequest, HttpResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -31,6 +31,7 @@ from .ai import (
     generate_cover_letter,
     generate_cover_letter_sections,
     generate_summary,
+    proofread_cover_letter_sections,
     review_ats,
     suggest_improvements,
     vacancy_match,
@@ -121,6 +122,7 @@ def _editor_context(cv: CV, form: CVForm, personal_form: PersonalDetailsForm) ->
         "section_total": sum(len(section["items"]) for section in sections),
         "missing_items": cv.missing_items,
         "cv_completion": cv.completion,
+        "pdf_available": _weasyprint_components() is not None,
         **_template_render_context(cv, cv.owner),
     }
 
@@ -393,6 +395,7 @@ def _builder_context(cv: CV, active_step: str = "basics") -> dict:
         "personal_form": PersonalDetailsForm(instance=cv),
         "cv_completion": cv.completion,
         "missing_items": cv.missing_items,
+        "pdf_available": _weasyprint_components() is not None,
         "ai_configured": AISettings.load().is_configured,
         "ai_access": has_premium_access(cv.owner),
         "estimated_pages": cv.estimated_pages,
@@ -759,13 +762,33 @@ def cv_print(request: HttpRequest, pk: int) -> HttpResponse:
     """Render the complete CV in a print-optimized layout."""
     cv = _cv_for_print(request, pk)
     record_user_activity(request.user, UserActivity.Event.CV_EXPORTED, cv=cv)
+    pdf_available = _weasyprint_components() is not None
+    template_context = _template_render_context(cv, request.user)
+    additional_sections = _additional_category_sections(cv)
+    pdf_page_count = (
+        _pdf_page_count(
+            request,
+            "cvs/print.html",
+            {
+                "cv": cv,
+                "additional_sections": additional_sections,
+                "pdf_available": False,
+                "pdf_mode": True,
+                **template_context,
+            },
+        )
+        if pdf_available
+        else None
+    )
     return render(
         request,
         "cvs/print.html",
         {
             "cv": cv,
-            "pdf_available": _weasyprint_components() is not None,
-            **_template_render_context(cv, request.user),
+            "additional_sections": additional_sections,
+            "pdf_available": pdf_available,
+            "pdf_page_count": pdf_page_count,
+            **template_context,
         },
     )
 
@@ -802,6 +825,25 @@ def _cv_for_print(request: HttpRequest, pk: int) -> CV:
     return cv
 
 
+def _additional_category_sections(cv: CV) -> list[dict[str, object]]:
+    choices = dict(AdditionalEntry.Category.choices)
+    grouped: dict[str, list[AdditionalEntry]] = {category: [] for category in choices}
+    for item in cv.additional.all():
+        if not item.is_included:
+            continue
+        category = (
+            item.category
+            if item.category in choices
+            else AdditionalEntry.Category.ACHIEVEMENT
+        )
+        grouped[category].append(item)
+    return [
+        {"slug": category, "label": label, "items": grouped[category]}
+        for category, label in choices.items()
+        if grouped[category]
+    ]
+
+
 def _weasyprint_components():
     try:
         from weasyprint import HTML, default_url_fetcher
@@ -810,19 +852,14 @@ def _weasyprint_components():
     return HTML, default_url_fetcher
 
 
-def _pdf_response(
+def _pdf_html(
     request: HttpRequest,
     template_name: str,
     context: dict[str, object],
-    filename: str,
-) -> HttpResponse:
+):
     weasyprint = _weasyprint_components()
     if weasyprint is None:
-        return HttpResponse(
-            "PDF downloads are unavailable on this server. Use Print / Save as PDF instead.",
-            status=503,
-            content_type="text/plain; charset=utf-8",
-        )
+        return None
     html_class, default_url_fetcher = weasyprint
     static_prefix = urlsplit(settings.STATIC_URL).path
 
@@ -836,12 +873,37 @@ def _pdf_response(
         return default_url_fetcher(url)
 
     html = render(request, template_name, context).content.decode()
-    pdf = html_class(
+    return html_class(
         string=html,
         base_url=request.build_absolute_uri("/"),
         media_type="print",
         url_fetcher=fetch_pdf_resource,
-    ).write_pdf()
+    )
+
+
+def _pdf_page_count(
+    request: HttpRequest,
+    template_name: str,
+    context: dict[str, object],
+) -> int | None:
+    html = _pdf_html(request, template_name, context)
+    return len(html.render().pages) if html is not None else None
+
+
+def _pdf_response(
+    request: HttpRequest,
+    template_name: str,
+    context: dict[str, object],
+    filename: str,
+) -> HttpResponse:
+    html = _pdf_html(request, template_name, context)
+    if html is None:
+        return HttpResponse(
+            "PDF downloads are unavailable on this server. Use Print / Save as PDF instead.",
+            status=503,
+            content_type="text/plain; charset=utf-8",
+        )
+    pdf = html.write_pdf()
     response = HttpResponse(pdf, content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="{filename}.pdf"'
     response["Cache-Control"] = "private, no-store"
@@ -858,6 +920,7 @@ def cv_pdf(request: HttpRequest, pk: int) -> HttpResponse:
         "cvs/print.html",
         {
             "cv": cv,
+            "additional_sections": _additional_category_sections(cv),
             "pdf_available": False,
             "pdf_mode": True,
             **_template_render_context(cv, request.user),
@@ -1037,12 +1100,18 @@ def _cover_letter_context(letter: CoverLetter, form: CoverLetterForm) -> dict:
         and letter.owner.ai_data_sharing_consent_at is not None
         and config.is_configured
     )
+    can_proofread = (
+        has_premium_access(letter.owner)
+        and letter.owner.ai_mode
+        and letter.owner.ai_data_sharing_consent_at is not None
+        and config.is_configured
+    )
     return {
         "letter": letter,
         "form": form,
         "can_generate": can_generate,
+        "can_proofread": can_proofread,
         "word_count": word_count,
-        "one_page_warning": word_count > 500,
     }
 
 
@@ -1235,6 +1304,70 @@ def cover_letter_generate(request: HttpRequest, pk: int) -> HttpResponse:
 
 @login_required
 @require_POST
+def cover_letter_proofread(request: HttpRequest, pk: int) -> JsonResponse:
+    letter = _owned_cover_letter(request, pk)
+    if not has_premium_access(request.user):
+        return JsonResponse(
+            {"error": "AI proofreading requires an active Premium subscription."},
+            status=403,
+        )
+    if not request.user.ai_mode or not request.user.ai_data_sharing_consent_at:
+        return JsonResponse(
+            {
+                "error": (
+                    "Enable AI mode and accept its data-sharing notice in your CV "
+                    "builder before requesting proofreading."
+                )
+            },
+            status=403,
+        )
+
+    section_limits = {
+        "motivation": 2000,
+        "skills_evidence": 3000,
+        "employer_fit": 2000,
+    }
+    sections = {
+        name: request.POST.get(name, "")
+        for name in section_limits
+    }
+    if any(len(sections[name]) > limit for name, limit in section_limits.items()):
+        return JsonResponse(
+            {"error": "A cover-letter section exceeds the editor limit."},
+            status=400,
+        )
+
+    config = AISettings.load()
+    if not config.is_configured:
+        return JsonResponse(
+            {"error": "AI proofreading is not configured right now."},
+            status=503,
+        )
+
+    try:
+        suggestions = proofread_cover_letter_sections(
+            config,
+            sections=sections,
+            language=letter.language,
+        )
+    except AIQuotaExhausted:
+        return JsonResponse(
+            {"error": "The AI provider quota is exhausted. Try again later."},
+            status=429,
+        )
+    except AIRateLimited:
+        return JsonResponse(
+            {"error": "The AI provider is rate-limiting this request. Try again shortly."},
+            status=429,
+        )
+    except AIServiceError as error:
+        return JsonResponse({"error": str(error)}, status=502)
+
+    return JsonResponse({"suggestions": suggestions})
+
+
+@login_required
+@require_POST
 def cover_letter_duplicate(request: HttpRequest, pk: int) -> HttpResponse:
     original = _owned_cover_letter(request, pk)
     if not original.application_name:
@@ -1286,25 +1419,49 @@ def cover_letter_delete(request: HttpRequest, pk: int) -> HttpResponse:
 @require_GET
 def cover_letter_print(request: HttpRequest, pk: int) -> HttpResponse:
     letter = _owned_cover_letter(request, pk)
+    document_context = _cover_letter_document_context(request, letter)
+    pdf_available = _weasyprint_components() is not None
+    pdf_page_count = (
+        _pdf_page_count(
+            request,
+            "cvs/cover_letter_print.html",
+            {
+                **document_context,
+                "pdf_available": False,
+                "pdf_mode": True,
+            },
+        )
+        if pdf_available
+        else None
+    )
     return render(
         request,
         "cvs/cover_letter_print.html",
         {
-            "letter": letter,
-            "pdf_available": _weasyprint_components() is not None,
-            "sender_name": (
-                letter.cv.display_name
-                if letter.cv_id
-                else request.user.get_full_name() or request.user.email
-            ),
-            "sender_email": letter.cv.contact_email if letter.cv_id else request.user.email,
-            "sender_phone": (
-                letter.cv.contact_phone
-                if letter.cv_id
-                else getattr(request.user, "phone", "")
-            ),
+            **document_context,
+            "pdf_available": pdf_available,
+            "pdf_page_count": pdf_page_count,
         },
     )
+
+
+def _cover_letter_document_context(
+    request: HttpRequest, letter: CoverLetter
+) -> dict[str, object]:
+    return {
+        "letter": letter,
+        "sender_name": (
+            letter.cv.display_name
+            if letter.cv_id
+            else request.user.get_full_name() or request.user.email
+        ),
+        "sender_email": letter.cv.contact_email if letter.cv_id else request.user.email,
+        "sender_phone": (
+            letter.cv.contact_phone
+            if letter.cv_id
+            else getattr(request.user, "phone", "")
+        ),
+    }
 
 
 @login_required
@@ -1315,20 +1472,9 @@ def cover_letter_pdf(request: HttpRequest, pk: int) -> HttpResponse:
         request,
         "cvs/cover_letter_print.html",
         {
-            "letter": letter,
+            **_cover_letter_document_context(request, letter),
             "pdf_available": False,
             "pdf_mode": True,
-            "sender_name": (
-                letter.cv.display_name
-                if letter.cv_id
-                else request.user.get_full_name() or request.user.email
-            ),
-            "sender_email": letter.cv.contact_email if letter.cv_id else request.user.email,
-            "sender_phone": (
-                letter.cv.contact_phone
-                if letter.cv_id
-                else getattr(request.user, "phone", "")
-            ),
         },
         slugify(letter.title) or f"cover-letter-{letter.pk}",
     )

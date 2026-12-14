@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ brand.site_name|default:"Europass CV Builder" }}{% endblock %}</title>
   <meta name="description" content="{% block meta_description %}{{ brand.meta_description|default:brand.tagline }}{% endblock %}">
+  {% block robots %}{% endblock %}
   <meta name="theme-color" content="{{ brand.primary_color|default:'#003399' }}">
 
   {% if brand.favicon %}

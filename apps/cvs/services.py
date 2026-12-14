@@ -107,7 +107,7 @@ def duplicate_cv(cv: CV) -> CV:
 
 
 def sync_profile_to_cv(profile, cv: CV) -> None:
-    """Import reusable master-profile data without replacing existing CV content."""
+    """Import reusable profile data while preserving independently edited CV content."""
     if not cv.first_name:
         cv.first_name = profile.user.first_name
     if not cv.last_name:
@@ -197,26 +197,48 @@ def sync_profile_to_cv(profile, cv: CV) -> None:
                 url=item.url,
             )
 
-    if not cv.additional.exists():
-        category_map = {
-            "publication": "achievement",
-            "conference": "achievement",
-            "course": "achievement",
-            "volunteering": "achievement",
-            "membership": "achievement",
-            "honour": "award",
-            "interest": "interest",
-        }
+    if cv.additional.exists():
+        profile_items: dict[tuple[str, str], list[str]] = {}
         for item in profile.additional_entries.all():
-            description = item.description
-            if item.date:
-                date_label = item.date.strftime("%d %b %Y")
-                description = f"{description}\nDate: {date_label}".strip()
-            if item.url:
-                description = f"{description}\nLink: {item.url}".strip()
+            description = _profile_additional_description(item)
+            profile_items.setdefault((item.title, description), []).append(item.category)
+
+        cv_items: dict[tuple[str, str], list[models.AdditionalEntry]] = {}
+        legacy_categories = {
+            models.AdditionalEntry.Category.ACHIEVEMENT,
+            models.AdditionalEntry.Category.AWARD,
+        }
+        for item in cv.additional.all():
+            if item.category in legacy_categories:
+                cv_items.setdefault((item.title, item.description), []).append(item)
+
+        for content, categories in profile_items.items():
+            matches = cv_items.get(content, [])
+            if len(categories) != 1 or len(matches) != 1:
+                continue
+            category = categories[0]
+            if category in models.AdditionalEntry.Category.values and matches[0].category != category:
+                matches[0].category = category
+                matches[0].save(update_fields=("category", "updated_at"))
+    else:
+        for item in profile.additional_entries.all():
+            description = _profile_additional_description(item)
+            category = item.category
+            if category not in models.AdditionalEntry.Category.values:
+                category = models.AdditionalEntry.Category.ACHIEVEMENT
             models.AdditionalEntry.objects.create(
                 cv=cv,
-                category=category_map.get(item.category, "achievement"),
+                category=category,
                 title=item.title,
                 description=description,
             )
+
+
+def _profile_additional_description(item) -> str:
+    description = item.description
+    if item.date:
+        date_label = item.date.strftime("%d %b %Y")
+        description = f"{description}\nDate: {date_label}".strip()
+    if item.url:
+        description = f"{description}\nLink: {item.url}".strip()
+    return description

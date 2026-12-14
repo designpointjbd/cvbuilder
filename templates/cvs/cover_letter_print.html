@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}{{ letter.title }} · Cover letter{% endblock %}
+{% block title %}{{ letter.title }} - Cover letter{% endblock %}
+{% block meta_description %}Print-ready cover letter preview for {{ letter.title }}.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock %}
 
 {% block head %}
 <style>
@@ -46,6 +48,13 @@
       {% endif %}
     </div>
   {% endif %}
+  <p class="letter-print-controls container small text-center text-secondary mb-3" role="status">
+    {% if pdf_available and pdf_page_count %}
+      <strong>Measured generated PDF:</strong> {{ pdf_page_count }} A4 page{{ pdf_page_count|pluralize }}.
+    {% else %}
+      Exact PDF page measurement is unavailable here; browser print pagination may vary with browser and print settings.
+    {% endif %}
+  </p>
   <article class="letter-print-sheet letter-print-sheet--{{ letter.template }}" lang="{{ letter.language }}">
     <header>
       <h1>{{ sender_name }}</h1>

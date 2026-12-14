@@ -10,7 +10,11 @@ from django.utils import timezone
 from apps.core.ai import AIServiceError
 from apps.billing.models import Subscription, SubscriptionPlan
 from apps.core.models import AISettings
-from apps.cvs.ai import cv_context, generate_cover_letter_sections
+from apps.cvs.ai import (
+    cv_context,
+    generate_cover_letter_sections,
+    proofread_cover_letter_sections,
+)
 from apps.cvs.models import CV, CoverLetter, Skill
 
 from .base import CVTestMixin
@@ -220,7 +224,7 @@ class CoverLetterWorkflowTests(CVTestMixin, TestCase):
         self.assertEqual(response["Cache-Control"], "private, no-store")
         self.assertEqual(response.content, b"%PDF-1.7 cover letter")
 
-    def test_editor_warns_only_when_letter_body_exceeds_500_words(self):
+    def test_editor_treats_word_count_as_advisory_not_page_fit(self):
         letter = self.create_letter(
             motivation="word " * 500,
             skills_evidence="",
@@ -230,7 +234,7 @@ class CoverLetterWorkflowTests(CVTestMixin, TestCase):
             reverse("cvs:cover_letter_edit", args=[letter.pk])
         )
         self.assertEqual(response.context["word_count"], 500)
-        self.assertFalse(response.context["one_page_warning"])
+        self.assertContains(response, "Word count is a guide, not a page-fit test.")
 
         letter.motivation = "word " * 501
         letter.save(update_fields=("motivation",))
@@ -238,7 +242,128 @@ class CoverLetterWorkflowTests(CVTestMixin, TestCase):
             reverse("cvs:cover_letter_edit", args=[letter.pk])
         )
         self.assertEqual(response.context["word_count"], 501)
-        self.assertTrue(response.context["one_page_warning"])
+
+    def test_print_preview_displays_measured_pdf_page_count(self):
+        class FakeHTML:
+            def __init__(self, *, string, base_url, media_type, url_fetcher):
+                self.string = string
+
+            def render(self):
+                return type("FakeDocument", (), {"pages": [object(), object()]})()
+
+        letter = self.create_letter()
+        with patch(
+            "apps.cvs.views._weasyprint_components",
+            return_value=(FakeHTML, lambda url: {"url": url}),
+        ):
+            response = self.client.get(
+                reverse("cvs:cover_letter_print", args=[letter.pk])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pdf_page_count"], 2)
+        self.assertContains(response, "Measured generated PDF:")
+        self.assertContains(response, "2 A4 pages.")
+
+    def test_proofreading_requires_premium_and_existing_ai_consent(self):
+        letter = self.create_letter()
+        url = reverse("cvs:cover_letter_proofread", args=[letter.pk])
+        with patch("apps.cvs.views.proofread_cover_letter_sections") as proofread:
+            response = self.client.post(url, {"motivation": "Draft"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Premium", response.json()["error"])
+        proofread.assert_not_called()
+
+        Subscription.objects.create(
+            user=self.user,
+            plan=SubscriptionPlan.objects.get(slug="premium-monthly"),
+            status=Subscription.Status.ACTIVE,
+            current_period_end=timezone.now() + timedelta(days=30),
+        )
+        response = self.client.post(url, {"motivation": "Draft"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("data-sharing notice", response.json()["error"])
+
+    def test_proofreading_checks_unsaved_sections_without_saving_them(self):
+        Subscription.objects.create(
+            user=self.user,
+            plan=SubscriptionPlan.objects.get(slug="premium-monthly"),
+            status=Subscription.Status.ACTIVE,
+            current_period_end=timezone.now() + timedelta(days=30),
+        )
+        self.user.ai_mode = True
+        self.user.ai_data_sharing_consent_at = timezone.now()
+        self.user.save(update_fields=("ai_mode", "ai_data_sharing_consent_at"))
+        config = AISettings.objects.create(
+            enabled=True,
+            api_url="https://provider.example/v1/chat/completions",
+            model="test-model",
+            api_key="test-key",
+        )
+        letter = self.create_letter(language=CV.Language.FR)
+        suggestion = {
+            "section": "motivation",
+            "issue": "A verb tense needs correction.",
+            "suggestion": "Use the past tense.",
+        }
+
+        with patch(
+            "apps.cvs.views.proofread_cover_letter_sections",
+            return_value=[suggestion],
+        ) as proofread:
+            response = self.client.post(
+                reverse("cvs:cover_letter_proofread", args=[letter.pk]),
+                {
+                    "motivation": "I am interested in this role.",
+                    "skills_evidence": "My revised evidence text.",
+                    "employer_fit": "The team matches my goals.",
+                    "vacancy_text": "This field is not sent for proofreading.",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"suggestions": [suggestion]})
+        proofread.assert_called_once_with(
+            config,
+            sections={
+                "motivation": "I am interested in this role.",
+                "skills_evidence": "My revised evidence text.",
+                "employer_fit": "The team matches my goals.",
+            },
+            language=CV.Language.FR,
+        )
+        letter.refresh_from_db()
+        self.assertEqual(letter.skills_evidence, "I have used Python and SQL.")
+
+    def test_proofreading_rejects_oversized_sections(self):
+        Subscription.objects.create(
+            user=self.user,
+            plan=SubscriptionPlan.objects.get(slug="premium-monthly"),
+            status=Subscription.Status.ACTIVE,
+            current_period_end=timezone.now() + timedelta(days=30),
+        )
+        self.user.ai_mode = True
+        self.user.ai_data_sharing_consent_at = timezone.now()
+        self.user.save(update_fields=("ai_mode", "ai_data_sharing_consent_at"))
+        AISettings.objects.create(
+            enabled=True,
+            api_url="https://provider.example/v1/chat/completions",
+            model="test-model",
+            api_key="test-key",
+        )
+        letter = self.create_letter()
+
+        with patch("apps.cvs.views.proofread_cover_letter_sections") as proofread:
+            response = self.client.post(
+                reverse("cvs:cover_letter_proofread", args=[letter.pk]),
+                {"motivation": "x" * 2001},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("exceeds the editor limit", response.json()["error"])
+        proofread.assert_not_called()
 
     def test_ai_cv_context_uses_only_visible_and_included_cv_entries(self):
         Skill.objects.create(cv=self.cv, name="Included skill")
@@ -341,4 +466,46 @@ class CoverLetterWorkflowTests(CVTestMixin, TestCase):
                     employer="Acme",
                     position="Analyst",
                     language=CV.Language.FR,
+                )
+
+    def test_proofreading_returns_validated_language_specific_suggestions(self):
+        result = (
+            '[{"section":"motivation","issue":"Punctuation is missing.",'
+            '"suggestion":"Add a comma after the opening phrase."}]'
+        )
+        with patch("apps.cvs.ai.complete", return_value=result) as complete:
+            suggestions = proofread_cover_letter_sections(
+                object(),
+                sections={
+                    "motivation": "Dear team I am interested.",
+                    "skills_evidence": "I have analytical skills.",
+                    "employer_fit": "The role fits my goals.",
+                },
+                language=CV.Language.DE,
+            )
+
+        self.assertEqual(suggestions[0]["section"], "motivation")
+        prompt = complete.call_args.kwargs["user_prompt"]
+        self.assertIn("German", prompt)
+        self.assertNotIn("vacancy", prompt)
+        self.assertNotIn("Acme", prompt)
+
+    def test_proofreading_rejects_malformed_or_unsafe_suggestions(self):
+        with patch("apps.cvs.ai.complete", return_value="not JSON"):
+            with self.assertRaises(AIServiceError):
+                proofread_cover_letter_sections(
+                    object(),
+                    sections={"motivation": "Draft"},
+                    language=CV.Language.EN,
+                )
+
+        with patch(
+            "apps.cvs.ai.complete",
+            return_value='[{"section":"vacancy","issue":"Issue","suggestion":"Change"}]',
+        ):
+            with self.assertRaises(AIServiceError):
+                proofread_cover_letter_sections(
+                    object(),
+                    sections={"motivation": "Draft"},
+                    language=CV.Language.EN,
                 )

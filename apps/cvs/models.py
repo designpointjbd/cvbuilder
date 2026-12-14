@@ -538,6 +538,12 @@ class Reference(CVSection):
 
 class AdditionalEntry(CVSection):
     class Category(models.TextChoices):
+        PUBLICATION = "publication", "Publication"
+        CONFERENCE = "conference", "Conference"
+        COURSE = "course", "Course"
+        VOLUNTEERING = "volunteering", "Volunteering"
+        MEMBERSHIP = "membership", "Professional membership"
+        HONOUR = "honour", "Honour / award"
         AWARD = "award", "Award"
         INTEREST = "interest", "Interest"
         ACHIEVEMENT = "achievement", "Achievement"

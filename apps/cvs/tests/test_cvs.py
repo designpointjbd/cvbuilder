@@ -8,6 +8,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from apps.accounts.models import MasterProfile, ProfileAdditionalEntry
 from apps.cvs.models import (
     AdditionalEntry,
     Certification,
@@ -19,7 +20,7 @@ from apps.cvs.models import (
     Skill,
     WorkExperience,
 )
-from apps.cvs.services import dashboard_context, duplicate_cv
+from apps.cvs.services import dashboard_context, duplicate_cv, sync_profile_to_cv
 from apps.cvs.presentation import cv_label, cv_language_name
 from apps.core.models import UserActivity
 
@@ -624,6 +625,117 @@ class PrintCVTests(CVTestMixin, TestCase):
         self.assertContains(response, "Berufserfahrung")
         self.assertContains(response, "Deutsch")
         self.assertContains(response, "Heute")
+
+    def test_print_view_displays_measured_pdf_page_count(self):
+        class FakeHTML:
+            def __init__(self, *, string, base_url, media_type, url_fetcher):
+                self.string = string
+
+            def render(self):
+                return type("FakeDocument", (), {"pages": [object(), object()]})()
+
+        with patch(
+            "apps.cvs.views._weasyprint_components",
+            return_value=(FakeHTML, lambda url: {"url": url}),
+        ):
+            response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pdf_page_count"], 2)
+        self.assertContains(response, "Measured generated PDF:")
+        self.assertContains(response, "2 A4 pages.")
+
+    def test_profile_additional_categories_import_as_distinct_cv_sections(self):
+        profile = MasterProfile.objects.create(user=self.user)
+        entries = {
+            ProfileAdditionalEntry.Category.PUBLICATION: "Research paper",
+            ProfileAdditionalEntry.Category.CONFERENCE: "Data conference",
+            ProfileAdditionalEntry.Category.COURSE: "Statistics course",
+            ProfileAdditionalEntry.Category.VOLUNTEERING: "Community mentor",
+            ProfileAdditionalEntry.Category.MEMBERSHIP: "Data society",
+            ProfileAdditionalEntry.Category.HONOUR: "Research prize",
+        }
+        for category, title in entries.items():
+            ProfileAdditionalEntry.objects.create(
+                profile=profile,
+                category=category,
+                title=title,
+                description=f"Details for {title}.",
+            )
+
+        sync_profile_to_cv(profile, self.cv)
+
+        imported = {
+            item.title: item.category for item in self.cv.additional.all()
+        }
+        self.assertEqual(imported, {title: category for category, title in entries.items()})
+
+        response = self.client.get(reverse("cvs:print", args=[self.cv.pk]))
+        for heading in (
+            "Publication",
+            "Conference",
+            "Course",
+            "Volunteering",
+            "Professional membership",
+            "Honour / award",
+        ):
+            with self.subTest(heading=heading):
+                self.assertContains(response, f"<h2>{heading}</h2>", html=True)
+        for title in entries.values():
+            with self.subTest(title=title):
+                self.assertContains(response, title)
+
+        rendered = {}
+
+        class FakeHTML:
+            def __init__(self, *, string, base_url, media_type, url_fetcher):
+                rendered["html"] = string
+
+            def write_pdf(self):
+                return b"%PDF-1.7 test"
+
+        with patch(
+            "apps.cvs.views._weasyprint_components",
+            return_value=(FakeHTML, lambda url: {"url": url}),
+        ):
+            pdf_response = self.client.get(reverse("cvs:pdf", args=[self.cv.pk]))
+
+        self.assertEqual(pdf_response.status_code, 200)
+        for heading in (
+            "Publication",
+            "Conference",
+            "Course",
+            "Volunteering",
+            "Professional membership",
+            "Honour / award",
+        ):
+            with self.subTest(pdf_heading=heading):
+                self.assertIn(f"<h2>{heading}</h2>", rendered["html"])
+
+        legacy_cv = self.create_cv(owner=self.user, title="Legacy CV")
+        AdditionalEntry.objects.create(
+            cv=legacy_cv,
+            category=AdditionalEntry.Category.ACHIEVEMENT,
+            title="Research paper",
+            description="Details for Research paper.",
+        )
+        manual_entry = AdditionalEntry.objects.create(
+            cv=legacy_cv,
+            category=AdditionalEntry.Category.ACHIEVEMENT,
+            title="Manual achievement",
+            description="Hand-authored content.",
+        )
+        sync_profile_to_cv(profile, legacy_cv)
+
+        self.assertEqual(
+            legacy_cv.additional.get(title="Research paper").category,
+            AdditionalEntry.Category.PUBLICATION,
+        )
+        manual_entry.refresh_from_db()
+        self.assertEqual(
+            manual_entry.category, AdditionalEntry.Category.ACHIEVEMENT
+        )
+        self.assertEqual(manual_entry.description, "Hand-authored content.")
 
     def test_print_view_is_private_to_cv_owner(self):
         other_cv = self.create_cv(owner=self.create_user("other@example.com"))

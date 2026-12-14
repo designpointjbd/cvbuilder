@@ -19,6 +19,11 @@ urlpatterns = [
         name="cover_letter_generate",
     ),
     path(
+        "cover-letters/<int:pk>/proofread/",
+        views.cover_letter_proofread,
+        name="cover_letter_proofread",
+    ),
+    path(
         "cover-letters/<int:pk>/duplicate/",
         views.cover_letter_duplicate,
         name="cover_letter_duplicate",

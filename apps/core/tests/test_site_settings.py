@@ -88,6 +88,18 @@ class SiteSettingsRenderingTests(TestCase):
         self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;", html=False)
         self.assertNotContains(response, "<script>alert(1)</script>", html=False)
 
+    def test_homepage_promotes_the_reusable_profile_and_cover_letter_workflow(self):
+        response = self.client.get(reverse("core:home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Your complete job-application toolkit")
+        self.assertContains(response, "Reusable career profile")
+        self.assertContains(response, "CVs tailored to each role")
+        self.assertContains(response, "A separate cover-letter library")
+        self.assertContains(response, "multiple versions")
+        self.assertContains(response, "Vacancy-aware writing")
+        self.assertContains(response, "Write your cover letter")
+
     def test_about_page_uses_editable_content_blocks(self):
         page = SitePage.objects.get(slug=SitePage.Slug.ABOUT)
         block = page.blocks.first()

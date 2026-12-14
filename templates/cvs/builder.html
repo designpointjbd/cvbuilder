@@ -25,8 +25,11 @@
         </p>
       </div>
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:print' cv.pk %}"
-           target="_blank" rel="noopener">Download PDF</a>
+        {% if pdf_available %}
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:pdf' cv.pk %}">Download PDF</a>
+        {% else %}
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:print' cv.pk %}" target="_blank" rel="noopener">Print / Save as PDF</a>
+        {% endif %}
         {% include "cvs/partials/save_status.html" %}
         <a class="btn btn-outline-secondary btn-sm" href="{% url 'cvs:list' %}">Done for now</a>
       </div>
@@ -267,12 +270,16 @@
                 <div>
                   <h3 class="h6 fw-bold mb-1">Content quality review</h3>
                   <p class="small text-secondary mb-0">
-                    A4 estimate: <strong>{{ estimated_pages }} page{{ estimated_pages|pluralize }}</strong>.
+                    Content-length estimate: <strong>{{ estimated_pages }} A4 page{{ estimated_pages|pluralize }}</strong>.
                   </p>
                 </div>
                 <span class="ep-tag">{{ cv_completion }}% complete</span>
               </div>
               <p class="small mb-3">{{ page_warning }}</p>
+              <p class="small text-secondary mb-3">
+                Open the <a href="{% url 'cvs:print' cv.pk %}" target="_blank" rel="noopener">print preview</a>
+                for the measured page count of the generated PDF when server PDF rendering is available.
+              </p>
 
               <div class="row g-3 mb-3">
                 <div class="col-md-6">
