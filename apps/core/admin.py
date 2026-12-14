@@ -134,7 +134,25 @@ class AISettingsAdminForm(forms.ModelForm):
 class SitePageBlockInline(admin.StackedInline):
     model = SitePageBlock
     extra = 0
-    fields = ("block_type", "icon", "heading", "body", "sort_order", "is_published")
+    ordering = ("sort_order", "id")
+    fields = (
+        ("block_type", "icon", "sort_order", "is_published"),
+        "heading",
+        "body",
+        ("image", "image_alt"),
+        "image_preview",
+    )
+    readonly_fields = ("image_preview",)
+
+    @admin.display(description="Current image")
+    def image_preview(self, obj):
+        if obj and obj.image:
+            return format_html(
+                '<img src="{}" alt="{}" style="max-height:96px;max-width:220px;border-radius:8px;object-fit:cover;border:1px solid #d1d5db;">',
+                obj.image.url,
+                obj.image_alt or obj.heading,
+            )
+        return "No image uploaded." 
 
 
 @admin.register(AISettings)

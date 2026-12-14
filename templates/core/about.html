@@ -10,8 +10,15 @@
     <h1 class="display-6 fw-bold mt-3 mb-3">{{ page.heading }}</h1>
     {% if page.intro %}<p class="lead text-secondary mb-4">{{ page.intro }}</p>{% endif %}
     {% for block in blocks %}
-      <h2 class="h5 fw-bold mt-4">{{ block.heading }}</h2>
-      {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
+      <section class="mt-4">
+        <h2 class="h5 fw-bold">{{ block.heading }}</h2>
+        {% if block.image %}
+          <figure class="my-3">
+            <img src="{{ block.image.url }}" alt="{{ block.image_alt|default:block.heading }}" class="img-fluid rounded-4 border" loading="lazy">
+          </figure>
+        {% endif %}
+        {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
+      </section>
     {% endfor %}
     {% if brand.contact_email %}
       <div class="alert alert-light border mt-5 mb-0">

@@ -11,13 +11,20 @@
     <p class="text-secondary small mb-4">Last updated: {{ page.updated_at|date:"F j, Y" }}</p>
     {% if page.intro %}<p class="lead text-secondary mb-4">{{ page.intro }}</p>{% endif %}
     {% for block in blocks %}
-      <h2 class="h5 fw-bold mt-4">{{ block.heading }}</h2>
-      {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
-      {% if block.heading|lower == "contact" and brand.contact_email %}
-        <p class="text-secondary mb-0">
-          Privacy questions? Email <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.
-        </p>
-      {% endif %}
+      <section class="mt-4">
+        <h2 class="h5 fw-bold">{{ block.heading }}</h2>
+        {% if block.image %}
+          <figure class="my-3">
+            <img src="{{ block.image.url }}" alt="{{ block.image_alt|default:block.heading }}" class="img-fluid rounded-4 border" loading="lazy">
+          </figure>
+        {% endif %}
+        {% if block.body %}<div class="text-secondary">{{ block.body|linebreaks }}</div>{% endif %}
+        {% if block.heading|lower == "contact" and brand.contact_email %}
+          <p class="text-secondary mb-0">
+            Privacy questions? Email <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>.
+          </p>
+        {% endif %}
+      </section>
     {% endfor %}
   </div>
 </section>

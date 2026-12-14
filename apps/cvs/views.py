@@ -123,6 +123,7 @@ def _editor_context(cv: CV, form: CVForm, personal_form: PersonalDetailsForm) ->
         "missing_items": cv.missing_items,
         "cv_completion": cv.completion,
         "pdf_available": _weasyprint_components() is not None,
+        "template_gallery": _template_gallery(cv.owner),
         **_template_render_context(cv, cv.owner),
     }
 
@@ -226,6 +227,23 @@ def cv_list(request: HttpRequest) -> HttpResponse:
     return render(request, "cvs/list.html", context)
 
 
+def _template_gallery(user) -> list[dict[str, object]]:
+    has_premium = has_premium_access(user)
+    templates = []
+    for template in CVTemplate.objects.filter(is_active=True).order_by("name"):
+        templates.append(
+            {
+                "slug": template.slug,
+                "name": template.name,
+                "description": template.description,
+                "preview_url": template.preview_image.url if template.preview_image else "",
+                "is_premium": template.is_premium,
+                "locked": template.is_premium and not has_premium,
+            }
+        )
+    return templates
+
+
 @login_required
 def cv_create(request: HttpRequest) -> HttpResponse:
     limit = _max_cvs()
@@ -257,7 +275,12 @@ def cv_create(request: HttpRequest) -> HttpResponse:
             return htmx_redirect(cv.get_absolute_url())
         return redirect(cv)
 
-    context = {"form": form, "count": current, "cv_max": limit}
+    context = {
+        "form": form,
+        "count": current,
+        "cv_max": limit,
+        "template_gallery": _template_gallery(request.user),
+    }
 
     if is_htmx(request) and request.method == "POST":
         return render(request, "cvs/partials/create_form.html", context)
@@ -395,6 +418,7 @@ def _builder_context(cv: CV, active_step: str = "basics") -> dict:
         "personal_form": PersonalDetailsForm(instance=cv),
         "cv_completion": cv.completion,
         "missing_items": cv.missing_items,
+        "template_gallery": _template_gallery(cv.owner),
         "pdf_available": _weasyprint_components() is not None,
         "ai_configured": AISettings.load().is_configured,
         "ai_access": has_premium_access(cv.owner),
@@ -445,6 +469,7 @@ def builder_new(request: HttpRequest) -> HttpResponse:
         "form": form,
         "count": current,
         "cv_max": limit,
+        "template_gallery": _template_gallery(request.user),
         "steps": [
             {"slug": slug, "label": label, "hint": hint}
             for slug, label, hint in BUILDER_STEPS[1:]

@@ -68,6 +68,7 @@
               {% include "partials/field.html" with field=form.title %}
               {% include "partials/field.html" with field=form.target_role %}
 
+              {% include "cvs/partials/template_gallery.html" with select_id="id_template" %}
               <div class="row">
                 <div class="col-md-6">{% include "partials/field.html" with field=form.template %}</div>
                 <div class="col-md-6">{% include "partials/field.html" with field=form.language %}</div>

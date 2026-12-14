@@ -1,0 +1,46 @@
+{% if template_gallery %}
+<div class="mb-3" data-template-gallery data-template-select-id="{{ select_id }}">
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+    <div>
+      <div class="form-label fw-semibold mb-0">Template preview gallery</div>
+      <div class="form-text small mt-1">Choose a layout. Preview images can be managed from Django admin.</div>
+    </div>
+  </div>
+  <div class="row g-3">
+    {% for item in template_gallery %}
+      <div class="col-6 col-lg-4">
+        <button type="button"
+                class="ep-template-card w-100 text-start{% if item.locked %} is-locked{% endif %}"
+                data-template-choice="{{ item.slug }}"
+                data-template-locked="{{ item.locked|yesno:'1,0' }}"
+                aria-pressed="false"
+                aria-label="Select {{ item.name }} template">
+          <div class="ep-template-preview">
+            {% if item.preview_url %}
+              <img src="{{ item.preview_url }}" alt="{{ item.name }} preview" loading="lazy" class="ep-template-preview-img">
+            {% else %}
+              <div class="ep-template-preview-fallback">
+                <span class="ep-template-preview-mark">CV</span>
+                <span class="small fw-semibold">{{ item.name }}</span>
+                <span class="small text-secondary">Preview image not uploaded</span>
+              </div>
+            {% endif %}
+          </div>
+          <div class="p-3">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+              <div class="fw-semibold">{{ item.name }}</div>
+              {% if item.is_premium %}
+                <span class="badge text-bg-warning-subtle text-warning-emphasis border">Premium</span>
+              {% else %}
+                <span class="badge text-bg-light text-secondary border">Free</span>
+              {% endif %}
+            </div>
+            {% if item.description %}<div class="small text-secondary mt-1">{{ item.description }}</div>{% endif %}
+            {% if item.locked %}<div class="small text-warning-emphasis mt-2">Requires active Premium subscription.</div>{% endif %}
+          </div>
+        </button>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

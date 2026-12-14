@@ -573,10 +573,44 @@
     initAlerts(root);
     initCvDelete(root);
     initBuilder(root);
+    initTemplateGallery(root);
     initApplicationOrdering(root);
     initTextQuality(root);
     initCoverLetterProofreading(root);
     initCvPrint(root);
+  }
+
+  function initTemplateGallery(root) {
+    (root || document).querySelectorAll('[data-template-gallery]').forEach(function (gallery) {
+      if (gallery.dataset.bound === '1') return;
+      gallery.dataset.bound = '1';
+      var selectId = gallery.getAttribute('data-template-select-id') || 'id_template';
+      var select = document.getElementById(selectId);
+      if (!select) return;
+      var cards = gallery.querySelectorAll('[data-template-choice]');
+      function sync() {
+        var value = select.value;
+        cards.forEach(function (card) {
+          var active = card.getAttribute('data-template-choice') === value;
+          card.classList.toggle('is-selected', active);
+          card.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+      cards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          var value = card.getAttribute('data-template-choice');
+          if (!value) return;
+          if (card.getAttribute('data-template-locked') === '1') {
+            toast('This template requires an active Premium subscription. You can still preview it here.', 'warning');
+          }
+          select.value = value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          sync();
+        });
+      });
+      select.addEventListener('change', sync);
+      sync();
+    });
   }
 
   function initCvPrint(root) {

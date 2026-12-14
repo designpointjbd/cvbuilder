@@ -295,6 +295,12 @@ class CVTemplate(models.Model):
     slug = models.CharField(max_length=20, primary_key=True)
     name = models.CharField(max_length=60)
     description = models.CharField(max_length=180, blank=True)
+    preview_image = models.ImageField(
+        upload_to="cv_templates/previews/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Optional preview image shown in the CV template gallery.",
+    )
     is_premium = models.BooleanField(
         default=False,
         help_text="Premium layouts are available only with an active paid subscription.",

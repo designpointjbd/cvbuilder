@@ -17,11 +17,29 @@ from .models import (
 
 @admin.register(CVTemplate)
 class CVTemplateAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "is_premium", "is_active", "updated_at")
+    list_display = ("name", "slug", "is_premium", "is_active", "preview_thumb", "updated_at")
     list_filter = ("is_premium", "is_active")
     search_fields = ("name", "description", "slug")
-    readonly_fields = ("slug", "updated_at")
-    fields = ("slug", "name", "description", "is_premium", "is_active", "updated_at")
+    readonly_fields = ("slug", "updated_at", "preview_thumb")
+    fields = (
+        "slug",
+        "name",
+        "description",
+        ("preview_image", "preview_thumb"),
+        "is_premium",
+        "is_active",
+        "updated_at",
+    )
+
+    @admin.display(description="Preview")
+    def preview_thumb(self, obj):
+        if obj and obj.preview_image:
+            return format_html(
+                '<img src="{}" alt="{} preview" style="max-height:120px;max-width:90px;border-radius:6px;object-fit:cover;border:1px solid #d1d5db;">',
+                obj.preview_image.url,
+                obj.name,
+            )
+        return "No preview image."
 
     def has_add_permission(self, request) -> bool:
         return False

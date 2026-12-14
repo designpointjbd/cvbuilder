@@ -380,6 +380,17 @@ class SitePageBlock(models.Model):
         blank=True,
         help_text="Plain text only. Line breaks are preserved and HTML is escaped.",
     )
+    image = models.ImageField(
+        upload_to="site/blocks/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Optional image shown with this content block.",
+    )
+    image_alt = models.CharField(
+        max_length=160,
+        blank=True,
+        help_text="Describe the image for accessibility. Leave blank for decorative images.",
+    )
     sort_order = models.PositiveSmallIntegerField(default=0)
     is_published = models.BooleanField(default=True)
 
